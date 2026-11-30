@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import Sidebar from "./components/Sidebar";
 import DashboardView from "./views/DashboardView";
 import PosTerminalView from "./views/PosTerminalView";
+import TransactionsView from "./views/TransactionsView";
 import InventoryView from "./views/InventoryView";
 import VouchersView from "./views/VouchersView";
 import HqManagerView from "./views/HqManagerView";
@@ -17,30 +18,31 @@ import {
   ShieldCheck, 
   Bell,
   Sparkles,
-  Ticket
+  Ticket,
+  Receipt
 } from "lucide-react";
 
 const initialRules = [
   {
     id: "rule-diu",
-    name: "DIU Student & Faculty Privilege (25% OFF)",
+    name: "DIU Student & Faculty Privilege",
     category: "Campus Loyalty",
     attribute: "email",
     operator: "ends_with",
     value: "@diu.edu.bd",
     discountPct: 25,
-    perk: "25% OFF Bill + Campus Free Delivery",
+    perk: "25% Instant Bill Discount + Campus Free Delivery",
     enabled: true,
   },
   {
     id: "rule-digital",
-    name: "bKash / Nagad POS Terminal Cashback (10%)",
+    name: "bKash / Nagad POS Terminal Cashback",
     category: "Payment Gateway",
     attribute: "gateway",
     operator: "contains",
     value: "bkash,nagad,rocket,card",
     discountPct: 10,
-    perk: "10% Instant Digital Rebate on POS",
+    perk: "10% Instant Digital Rebate on POS Register",
     enabled: true,
   },
   {
@@ -56,7 +58,7 @@ const initialRules = [
   },
   {
     id: "rule-phone",
-    name: "GP / Banglalink Privilege Bonus (5%)",
+    name: "GP / Banglalink Privilege Bonus",
     category: "Telco Loyalty",
     attribute: "phone",
     operator: "starts_with",
@@ -67,13 +69,13 @@ const initialRules = [
   },
   {
     id: "rule-night",
-    name: "Late-Night Exam Study Fuel (After 9 PM)",
+    name: "Late-Night Exam Study Fuel",
     category: "Timing",
     attribute: "time",
     operator: "greater_than_or_equal",
     value: "21",
     discountPct: 5,
-    perk: "Free Malai Cha & Hot Shingara Voucher",
+    perk: "Free Malai Cha & Hot Shingara Voucher after 9 PM",
     enabled: false,
   }
 ];
@@ -112,6 +114,70 @@ const initialVouchers = [
     createdAt: "Nov 29, 2026",
     source: "Orientation Welcome Perk",
     note: "৳100 Welcome Discount"
+  }
+];
+
+const initialTransactions = [
+  {
+    id: "TX-89102",
+    timestamp: "10:14 AM • Nov 30, 2026",
+    customerName: "Abdullah Al Osman",
+    customerPhone: "01712-345678",
+    customerEmail: "osman@diu.edu.bd",
+    customerId: "0242310005101460",
+    items: [
+      { id: "prod-1", name: "Chinigura Aromatic Polao Rice (1kg)", qty: 2, price: 160 },
+      { id: "prod-5", name: "Old Dhaka Shahi Chilled Borhani (500ml)", qty: 1, price: 85 }
+    ],
+    itemsSummary: "Chinigura Rice (x2), Shahi Borhani (x1)",
+    subtotal: 405,
+    totalDiscount: 101,
+    netPayable: 304,
+    paymentMethod: "bkash",
+    trxId: "TRX891024",
+    voucherCodeGenerated: null,
+    status: "COMPLETED"
+  },
+  {
+    id: "TX-89101",
+    timestamp: "09:48 AM • Nov 30, 2026",
+    customerName: "Nafis Fuad",
+    customerPhone: "01811-998877",
+    customerEmail: "nafis@diu.edu.bd",
+    customerId: "0242310005101122",
+    items: [
+      { id: "prod-4", name: "Nescafe Classic Coffee Jar (100g)", qty: 1, price: 460 },
+      { id: "prod-3", name: "Pran Fresh Natural Orange Juice (1L)", qty: 2, price: 190 }
+    ],
+    itemsSummary: "Nescafe Coffee (x1), Orange Juice (x2)",
+    subtotal: 840,
+    totalDiscount: 210,
+    netPayable: 630,
+    paymentMethod: "nagad",
+    trxId: "TRX891023",
+    voucherCodeGenerated: null,
+    status: "COMPLETED"
+  },
+  {
+    id: "TX-89100",
+    timestamp: "09:12 AM • Nov 30, 2026",
+    customerName: "Dr. Sheikh Faisal",
+    customerPhone: "01700-001122",
+    customerEmail: "faisal.swe@diu.edu.bd",
+    customerId: "FAC-SWE-889",
+    items: [
+      { id: "prod-2", name: "Teer Pure Mustard Oil (500ml)", qty: 2, price: 175 },
+      { id: "prod-6", name: "Aarong Dairy Pure Pasteurized Milk (1L)", qty: 3, price: 90 },
+      { id: "prod-7", name: "Maggi 2-Minute Masala Noodles 8-Pack", qty: 2, price: 170 }
+    ],
+    itemsSummary: "Mustard Oil (x2), Aarong Milk (x3), Maggi Noodles (x2)",
+    subtotal: 960,
+    totalDiscount: 240,
+    netPayable: 720,
+    paymentMethod: "bkash",
+    trxId: "TRX891022",
+    voucherCodeGenerated: null,
+    status: "COMPLETED"
   }
 ];
 
@@ -185,8 +251,28 @@ export default function App() {
     } catch (e) {}
   }, [vouchers]);
 
+  // Persistent Sales Transactions History
+  const [transactions, setTransactions] = useState(() => {
+    try {
+      const saved = localStorage.getItem("flagship_pos_transactions");
+      return saved ? JSON.parse(saved) : initialTransactions;
+    } catch (e) {
+      return initialTransactions;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("flagship_pos_transactions", JSON.stringify(transactions));
+    } catch (e) {}
+  }, [transactions]);
+
   const handleVoucherGenerated = (newVoucher) => {
     setVouchers((prev) => [newVoucher, ...prev]);
+  };
+
+  const handleTransactionCompleted = (newTx) => {
+    setTransactions((prev) => [newTx, ...prev]);
   };
 
   const activeRulesCount = rules.filter((r) => r.enabled).length;
@@ -210,6 +296,7 @@ export default function App() {
         rulesCount={activeRulesCount}
         productsCount={products.length}
         vouchersCount={activeVouchersCount}
+        transactionsCount={transactions.length}
         isMobileOpen={isMobileOpen}
         setIsMobileOpen={setIsMobileOpen}
       />
@@ -269,6 +356,7 @@ export default function App() {
             <DashboardView
               products={products}
               rules={rules}
+              transactions={transactions}
               setActiveTab={setActiveTab}
               masterKillSwitch={masterKillSwitch}
             />
@@ -282,6 +370,14 @@ export default function App() {
               storeSettings={storeSettings}
               vouchers={vouchers}
               onVoucherGenerated={handleVoucherGenerated}
+              onTransactionCompleted={handleTransactionCompleted}
+            />
+          )}
+
+          {activeTab === "TRANSACTIONS" && (
+            <TransactionsView
+              transactions={transactions}
+              storeSettings={storeSettings}
             />
           )}
 

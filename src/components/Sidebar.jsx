@@ -8,6 +8,7 @@ import {
   Cpu, 
   MapPin, 
   Ticket,
+  Receipt,
   ChevronRight
 } from "lucide-react";
 
@@ -17,12 +18,14 @@ export default function Sidebar({
   rulesCount, 
   productsCount, 
   vouchersCount = 0,
+  transactionsCount = 0,
   isMobileOpen, 
   setIsMobileOpen 
 }) {
   const retailMenuItems = [
     { id: "DASHBOARD", label: "Dashboard Overview", icon: LayoutDashboard, badge: null },
     { id: "POS_REGISTER", label: "POS Cash Register", icon: Store, badge: "Live POS" },
+    { id: "TRANSACTIONS", label: "Sales & Transactions", icon: Receipt, badge: `${transactionsCount}` },
     { id: "INVENTORY", label: "Products & Stock", icon: Package, badge: `${productsCount}` },
     { id: "VOUCHERS", label: "Coupons & Vouchers", icon: Ticket, badge: `${vouchersCount} Active` },
     { id: "HQ_RULES", label: "Promotion Rules", icon: Sliders, badge: `${rulesCount} Active` },

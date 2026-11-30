@@ -19,59 +19,17 @@ import {
 export default function DashboardView({ 
   products = [], 
   rules = [], 
+  transactions = [],
   setActiveTab, 
   masterKillSwitch = true 
 }) {
   const activeRulesCount = rules.filter((r) => r.enabled).length;
   const totalStockUnits = products.reduce((acc, p) => acc + (p.stock || 0), 0);
+  const totalRevenue = transactions.reduce((acc, tx) => acc + (tx.netPayable || 0), 0);
+  const totalRebates = transactions.reduce((acc, tx) => acc + (tx.totalDiscount || 0), 0);
 
-  // Mock live recent sales
-  const recentTransactions = [
-    {
-      id: "TX-99042",
-      time: "2 mins ago",
-      customer: "Abdullah Al Osman",
-      idNumber: "0242310005101460",
-      items: "Chinigura Rice x2, Borhani x1",
-      method: "bKash",
-      total: 304,
-      saved: 101,
-      status: "COMPLETED",
-    },
-    {
-      id: "TX-99041",
-      time: "14 mins ago",
-      customer: "Nafis Fuad",
-      idNumber: "0242310005101122",
-      items: "Nescafe Coffee x1, Orange Juice x2",
-      method: "Nagad",
-      total: 630,
-      saved: 210,
-      status: "COMPLETED",
-    },
-    {
-      id: "TX-99040",
-      time: "28 mins ago",
-      customer: "DIU Faculty Staff",
-      idNumber: "FAC-SWE-889",
-      items: "Mustard Oil x2, Fresh Milk x3",
-      method: "bKash",
-      total: 515,
-      saved: 145,
-      status: "COMPLETED",
-    },
-    {
-      id: "TX-99039",
-      time: "42 mins ago",
-      customer: "Walk-in Customer",
-      idNumber: "GUEST-09",
-      items: "Maggi Noodles Pack x4",
-      method: "Cash",
-      total: 260,
-      saved: 0,
-      status: "COMPLETED",
-    },
-  ];
+  // Use live transactions or fallback
+  const recentFeed = transactions.slice(0, 5);
 
   return (
     <div className="space-y-6">
@@ -128,10 +86,10 @@ export default function DashboardView({
             </div>
           </div>
           <div className="mt-4">
-            <div className="text-2xl font-black text-slate-900 tracking-tight">৳ 48,250</div>
+            <div className="text-2xl font-black text-slate-900 tracking-tight font-mono">৳ {totalRevenue.toLocaleString()}</div>
             <div className="flex items-center mt-1 text-xs text-emerald-600 font-bold space-x-1">
               <TrendingUp className="w-3.5 h-3.5" />
-              <span>+18.4% vs yesterday</span>
+              <span>{transactions.length} orders logged live</span>
             </div>
           </div>
         </div>
@@ -145,9 +103,9 @@ export default function DashboardView({
             </div>
           </div>
           <div className="mt-4">
-            <div className="text-2xl font-black text-slate-900 tracking-tight">৳ 9,620</div>
+            <div className="text-2xl font-black text-slate-900 tracking-tight font-mono">৳ {totalRebates.toLocaleString()}</div>
             <p className="text-xs text-slate-500 mt-1">
-              Benefited <span className="font-bold text-indigo-600">84 students</span> today
+              Total customer discounts saved
             </p>
           </div>
         </div>
@@ -219,7 +177,7 @@ export default function DashboardView({
           </div>
 
           <div className="divide-y divide-slate-100 overflow-x-auto">
-            {recentTransactions.map((tx) => (
+            {recentFeed.map((tx) => (
               <div key={tx.id} className="py-3.5 flex items-center justify-between gap-4">
                 <div className="flex items-center space-x-3 min-w-0">
                   <div className="w-9 h-9 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center shrink-0">
@@ -227,23 +185,23 @@ export default function DashboardView({
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center space-x-2">
-                      <span className="text-xs font-bold text-slate-900 truncate">{tx.customer}</span>
+                      <span className="text-xs font-bold text-slate-900 truncate">{tx.customerName || tx.customer}</span>
                       <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                        {tx.idNumber}
+                        {tx.customerId || tx.idNumber || "REGULAR"}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-400 truncate">{tx.items}</p>
+                    <p className="text-[11px] text-slate-400 truncate">{tx.itemsSummary || tx.items}</p>
                   </div>
                 </div>
 
                 <div className="text-right shrink-0">
-                  <div className="text-xs font-extrabold text-slate-900">৳{tx.total}</div>
+                  <div className="text-xs font-extrabold text-slate-900 font-mono">৳{tx.netPayable || tx.total}</div>
                   <div className="flex items-center justify-end space-x-1.5 mt-0.5">
                     <span className="text-[10px] font-bold text-emerald-600">
-                      -৳{tx.saved} off
+                      -৳{tx.totalDiscount || tx.saved || 0} off
                     </span>
-                    <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-sky-100 text-sky-800">
-                      {tx.method}
+                    <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-sky-100 text-sky-800 uppercase">
+                      {tx.paymentMethod || tx.method}
                     </span>
                   </div>
                 </div>

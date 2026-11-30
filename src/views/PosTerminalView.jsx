@@ -43,7 +43,8 @@ export default function PosTerminalView({
     rocketNumber: "01900-789012"
   },
   vouchers = [],
-  onVoucherGenerated = () => {}
+  onVoucherGenerated = () => {},
+  onTransactionCompleted = () => {}
 }) {
   const productList = products && products.length > 0 ? products : initialPosProducts;
   
@@ -206,10 +207,16 @@ export default function PosTerminalView({
     }
   };
 
-  // Finalize transaction & trigger auto email voucher if >= 1000
-  const finalizeTransaction = () => {
+  // Finalize transaction, record history, & trigger auto email voucher if >= 1000
+  const finalizeTransaction = (customTrxId) => {
+    const finalTrx = customTrxId || customerTrxId || ("TRX" + Math.floor(100000 + Math.random() * 900000));
+    const txId = "TX-" + Math.floor(100000 + Math.random() * 900000);
+    const now = new Date();
+    const timestamp = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + " • " + now.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+    let newVouch = null;
     if (qualifiesForAutoVoucher && customerEmail) {
-      const newVouch = {
+      newVouch = {
         id: "vouch-" + Date.now(),
         code: "DIU-SAVE-" + Math.floor(1000 + Math.random() * 9000),
         discountAmount: 150,
@@ -217,25 +224,48 @@ export default function PosTerminalView({
         customerEmail: customerEmail,
         customerPhone: customerPhone,
         status: "ACTIVE",
-        createdAt: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+        createdAt: now.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
         source: "৳1,000+ Supermarket Order",
         note: "৳150 OFF for next store purchase",
       };
       setGeneratedVoucherData(newVouch);
       onVoucherGenerated(newVouch);
+    }
+
+    const txRecord = {
+      id: txId,
+      timestamp: timestamp,
+      customerName: customerName || "Walk-in Guest",
+      customerPhone: customerPhone || "N/A",
+      customerEmail: customerEmail || "N/A",
+      customerId: customerId || "REGULAR",
+      items: cart.map(i => ({ id: i.id, name: i.name, qty: i.qty, price: i.price })),
+      itemsSummary: cart.map(i => `${i.name} (x${i.qty})`).join(", "),
+      subtotal: subtotal,
+      totalDiscount: totalSavings,
+      netPayable: netPayable,
+      paymentMethod: paymentMethod,
+      trxId: finalTrx,
+      voucherCodeGenerated: newVouch ? newVouch.code : null,
+      status: "COMPLETED"
+    };
+
+    onTransactionCompleted(txRecord);
+
+    if (newVouch) {
       setIsEmailVoucherModalOpen(true);
     } else {
       setIsReceiptOpen(true);
     }
   };
 
-  const handleConfirmCustomerPayment = () => {
+  const handleConfirmCustomerPayment = (trx) => {
     setPaymentSuccess(true);
     setTimeout(() => {
       setPaymentSuccess(false);
       setIsCustomerPortalOpen(false);
       setIsQrModalOpen(false);
-      finalizeTransaction();
+      finalizeTransaction(trx);
     }, 1000);
   };
 
@@ -785,11 +815,30 @@ export default function PosTerminalView({
                   className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 px-4 rounded-xl text-xs flex items-center justify-center space-x-2 shadow-md transition-all active:scale-98"
                 >
                   <Smartphone className="w-4 h-4 text-sky-400" />
-                  <span>📱 Simulate Customer Mobile Scan &amp; Pay</span>
+                  <span>📱 Customer Mobile Scan &amp; Pay Link</span>
                 </button>
-                <p className="text-[10px] text-slate-400">
-                  Customer scans QR with their mobile app &rarr; submits TrxID &rarr; POS terminal receives payment!
-                </p>
+              </div>
+
+              {/* Cashier Direct TrxID Option */}
+              <div className="pt-2 border-t border-slate-200 text-left space-y-1.5">
+                <label className="text-[10px] font-bold text-slate-600 block">
+                  Or Cashier Counter Manual TrxID Confirmation:
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={customerTrxId}
+                    onChange={(e) => setCustomerTrxId(e.target.value)}
+                    placeholder="e.g. TRX192834"
+                    className="flex-1 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono font-bold"
+                  />
+                  <button
+                    onClick={() => handleConfirmCustomerPayment(customerTrxId)}
+                    className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs transition-all shadow-xs shrink-0"
+                  >
+                    Confirm &amp; Bill
+                  </button>
+                </div>
               </div>
 
             </div>
@@ -818,15 +867,57 @@ export default function PosTerminalView({
 
             <div className="p-4 space-y-3 bg-slate-50">
               <div className="bg-white p-3 rounded-2xl border border-slate-200 text-center space-y-1">
-                <p className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">Merchant</p>
+                <p className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">Store Merchant</p>
                 <p className="font-extrabold text-slate-800">{storeSettings.storeName}</p>
+                <p className="text-[11px] text-slate-500 font-mono">Account: {gatewayMeta.num}</p>
                 <div className="text-2xl font-black text-slate-900 font-mono py-1">
-                  ৳{netPayable}
+                  ৳{netPayable} BDT
                 </div>
                 <p className="text-[10px] text-emerald-600 font-bold">
                   Instant Discount: -৳{totalSavings} saved!
                 </p>
               </div>
+
+              {/* Itemized Cart View on Mobile */}
+              <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-1 max-h-32 overflow-y-auto">
+                <p className="text-[10px] text-slate-400 font-bold uppercase">Scanned Items ({cart.length})</p>
+                {cart.map(i => (
+                  <div key={i.id} className="flex justify-between text-[10px]">
+                    <span className="truncate max-w-[150px] text-slate-700">{i.name} (x{i.qty})</span>
+                    <span className="font-bold text-slate-900">৳{i.price * i.qty}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-600 mb-1">
+                  Your bKash Transaction ID (TrxID)
+                </label>
+                <input
+                  type="text"
+                  value={customerTrxId}
+                  onChange={(e) => setCustomerTrxId(e.target.value)}
+                  className="w-full px-3 py-2 bg-white rounded-xl border border-slate-200 font-mono text-center font-bold text-slate-800"
+                />
+              </div>
+
+              <button
+                onClick={() => handleConfirmCustomerPayment(customerTrxId)}
+                disabled={paymentSuccess}
+                className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl shadow-md transition-all active:scale-98 flex items-center justify-center space-x-2"
+              >
+                {paymentSuccess ? (
+                  <>
+                    <CheckCircle2 className="w-4 h-4 animate-bounce" />
+                    <span>Payment Received!</span>
+                  </>
+                ) : (
+                  <>
+                    <ArrowRight className="w-4 h-4" />
+                    <span>Confirm &amp; Pay ৳{netPayable}</span>
+                  </>
+                )}
+              </button>
 
               <div>
                 <label className="block text-[10px] font-bold text-slate-600 mb-1">
