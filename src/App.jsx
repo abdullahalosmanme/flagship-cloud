@@ -3,9 +3,9 @@ import Sidebar from "./components/Sidebar";
 import DashboardView from "./views/DashboardView";
 import PosTerminalView from "./views/PosTerminalView";
 import InventoryView from "./views/InventoryView";
+import VouchersView from "./views/VouchersView";
 import HqManagerView from "./views/HqManagerView";
 import SettingsView from "./views/SettingsView";
-import ApiTesterView from "./views/ApiTesterView";
 import SpecsView from "./views/SpecsView";
 import { initialPosProducts } from "./data/posProducts";
 import { 
@@ -16,7 +16,8 @@ import {
   Radio, 
   ShieldCheck, 
   Bell,
-  Sparkles
+  Sparkles,
+  Ticket
 } from "lucide-react";
 
 const initialRules = [
@@ -50,7 +51,18 @@ const initialRules = [
     operator: "greater_than_or_equal",
     value: "1000",
     discountPct: 10,
-    perk: "৳100 Instant Discount + Free 1L Borhani",
+    perk: "৳100 Instant Discount + Auto ৳150 Next-Visit Voucher Emailed",
+    enabled: true,
+  },
+  {
+    id: "rule-phone",
+    name: "GP / Banglalink Privilege Bonus (5%)",
+    category: "Telco Loyalty",
+    attribute: "phone",
+    operator: "starts_with",
+    value: "017,019",
+    discountPct: 5,
+    perk: "5% Telco Loyalty Discount at Register",
     enabled: true,
   },
   {
@@ -75,6 +87,33 @@ const defaultStoreSettings = {
   nagadNumber: "01800-654321",
   rocketNumber: "01900-789012"
 };
+
+const initialVouchers = [
+  {
+    id: "vouch-1",
+    code: "SAVE150",
+    discountAmount: 150,
+    minBasket: 800,
+    customerEmail: "osman@diu.edu.bd",
+    customerPhone: "01712-345678",
+    status: "ACTIVE",
+    createdAt: "Nov 30, 2026",
+    source: "৳1,000+ Supermarket Order",
+    note: "৳150 OFF for next store purchase"
+  },
+  {
+    id: "vouch-2",
+    code: "DIU100",
+    discountAmount: 100,
+    minBasket: 500,
+    customerEmail: "student@diu.edu.bd",
+    customerPhone: "01900-112233",
+    status: "ACTIVE",
+    createdAt: "Nov 29, 2026",
+    source: "Orientation Welcome Perk",
+    note: "৳100 Welcome Discount"
+  }
+];
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("DASHBOARD");
@@ -130,7 +169,28 @@ export default function App() {
     } catch (e) {}
   }, [storeSettings]);
 
+  // Persistent Customer Vouchers
+  const [vouchers, setVouchers] = useState(() => {
+    try {
+      const saved = localStorage.getItem("flagship_pos_vouchers");
+      return saved ? JSON.parse(saved) : initialVouchers;
+    } catch (e) {
+      return initialVouchers;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("flagship_pos_vouchers", JSON.stringify(vouchers));
+    } catch (e) {}
+  }, [vouchers]);
+
+  const handleVoucherGenerated = (newVoucher) => {
+    setVouchers((prev) => [newVoucher, ...prev]);
+  };
+
   const activeRulesCount = rules.filter((r) => r.enabled).length;
+  const activeVouchersCount = vouchers.filter((v) => v.status === "ACTIVE").length;
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex font-['Plus_Jakarta_Sans',sans-serif] text-slate-800">
@@ -149,6 +209,7 @@ export default function App() {
         setActiveTab={setActiveTab}
         rulesCount={activeRulesCount}
         productsCount={products.length}
+        vouchersCount={activeVouchersCount}
         isMobileOpen={isMobileOpen}
         setIsMobileOpen={setIsMobileOpen}
       />
@@ -171,7 +232,7 @@ export default function App() {
                   {storeSettings.storeName}
                 </span>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 hidden sm:inline-block">
-                  v2.4 Production POS
+                  v2.4 Enterprise POS
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 flex items-center">
@@ -219,6 +280,8 @@ export default function App() {
               rules={rules}
               masterKillSwitch={masterKillSwitch}
               storeSettings={storeSettings}
+              vouchers={vouchers}
+              onVoucherGenerated={handleVoucherGenerated}
             />
           )}
 
@@ -226,6 +289,13 @@ export default function App() {
             <InventoryView
               products={products}
               setProducts={setProducts}
+            />
+          )}
+
+          {activeTab === "VOUCHERS" && (
+            <VouchersView
+              vouchers={vouchers}
+              setVouchers={setVouchers}
             />
           )}
 
@@ -247,14 +317,12 @@ export default function App() {
             />
           )}
 
-          {activeTab === "API_TESTER" && (
-            <ApiTesterView
+          {activeTab === "SPECS" && (
+            <SpecsView 
               rules={rules}
               masterKillSwitch={masterKillSwitch}
             />
           )}
-
-          {activeTab === "SPECS" && <SpecsView />}
         </main>
 
         {/* Footer */}

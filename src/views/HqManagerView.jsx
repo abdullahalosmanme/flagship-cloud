@@ -314,6 +314,7 @@ export default function HqManagerView({
                   >
                     <option value="email">Customer Email (@diu.edu.bd)</option>
                     <option value="gateway">Payment Method (bKash, Nagad, Card)</option>
+                    <option value="phone">Phone Operator Prefix (017, 019, 018)</option>
                     <option value="campus">Campus Branch (DSC Ashulia)</option>
                     <option value="cart_total">Basket Total Minimum (৳ BDT)</option>
                     <option value="time">Order Hour / Time (24h)</option>

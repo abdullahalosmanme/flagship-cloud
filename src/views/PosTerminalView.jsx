@@ -19,7 +19,14 @@ import {
   Smartphone,
   ArrowRight,
   ShieldCheck,
-  Zap
+  Zap,
+  Ticket,
+  Mail,
+  User,
+  Phone,
+  Gift,
+  Copy,
+  Check
 } from "lucide-react";
 
 export default function PosTerminalView({ 
@@ -34,9 +41,13 @@ export default function PosTerminalView({
     bkashNumber: "01700-123456",
     nagadNumber: "01800-654321",
     rocketNumber: "01900-789012"
-  } 
+  },
+  vouchers = [],
+  onVoucherGenerated = () => {}
 }) {
   const productList = products && products.length > 0 ? products : initialPosProducts;
+  
+  // Cart state
   const [cart, setCart] = useState([
     { ...productList[0], qty: 2 },
     { ...productList[3], qty: 1 }
@@ -45,16 +56,26 @@ export default function PosTerminalView({
   const [searchQuery, setSearchQuery] = useState("");
   
   // Customer identity
+  const [customerName, setCustomerName] = useState("Abdullah Al Osman");
+  const [customerPhone, setCustomerPhone] = useState("01712-345678");
   const [customerEmail, setCustomerEmail] = useState("osman@diu.edu.bd");
   const [customerId, setCustomerId] = useState("0242310005101460");
   const [paymentMethod, setPaymentMethod] = useState("bkash");
+
+  // Voucher redemption input
+  const [voucherInput, setVoucherInput] = useState("");
+  const [appliedVoucher, setAppliedVoucher] = useState(null);
+  const [voucherError, setVoucherError] = useState("");
 
   // Modals state
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [isCustomerPortalOpen, setIsCustomerPortalOpen] = useState(false);
   const [customerTrxId, setCustomerTrxId] = useState("TRX" + Math.floor(100000 + Math.random() * 900000));
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
+  const [isEmailVoucherModalOpen, setIsEmailVoucherModalOpen] = useState(false);
+  const [generatedVoucherData, setGeneratedVoucherData] = useState(null);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
 
   // Filter products
   const filteredProducts = productList.filter((p) => {
@@ -93,42 +114,116 @@ export default function PosTerminalView({
     setCart((prev) => prev.filter((i) => i.id !== id));
   };
 
-  const clearCart = () => setCart([]);
+  const clearCart = () => {
+    setCart([]);
+    setAppliedVoucher(null);
+  };
 
-  // Calculate pricing & dynamic FlagShip rules
+  // Rule Evaluation
   const subtotal = cart.reduce((acc, item) => acc + item.price * item.qty, 0);
 
   const cleanEmail = (customerEmail || "").trim().toLowerCase();
   const isDiuStudent = cleanEmail.endsWith("@diu.edu.bd") || cleanEmail.endsWith("@daffodilvarsity.edu.bd");
   const isDigitalPayment = ["bkash", "nagad", "rocket", "card"].includes(paymentMethod.toLowerCase());
+  const cleanPhone = (customerPhone || "").trim();
+  const isGpOrBlOperator = cleanPhone.startsWith("017") || cleanPhone.startsWith("013") || cleanPhone.startsWith("019") || cleanPhone.startsWith("014");
 
   let diuDiscountPct = 0;
   let digitalDiscountPct = 0;
   let basketDiscountAmount = 0;
+  let telcoDiscountPct = 0;
 
   if (masterKillSwitch) {
     rules.filter((r) => r.enabled).forEach((rule) => {
       if (rule.attribute === "email" && isDiuStudent) {
-        diuDiscountPct = rule.discountPct || 25;
+        diuDiscountPct = Math.max(diuDiscountPct, rule.discountPct || 25);
       }
       if (rule.attribute === "gateway" && isDigitalPayment) {
-        digitalDiscountPct = rule.discountPct || 10;
+        digitalDiscountPct = Math.max(digitalDiscountPct, rule.discountPct || 10);
       }
-      if (rule.attribute === "cart_total" && subtotal >= Number(rule.value)) {
+      if (rule.attribute === "cart_total" && subtotal >= Number(rule.value || 1000)) {
         basketDiscountAmount = 100;
+      }
+      if (rule.attribute === "phone" && isGpOrBlOperator) {
+        telcoDiscountPct = 5;
       }
     });
   }
 
+  // Calculate discounts
   const diuDiscountAmount = Math.round((subtotal * diuDiscountPct) / 100);
   const digitalDiscountAmount = Math.round((subtotal * digitalDiscountPct) / 100);
-  const totalSavings = diuDiscountAmount + digitalDiscountAmount + basketDiscountAmount;
+  const telcoDiscountAmount = Math.round((subtotal * telcoDiscountPct) / 100);
+  const voucherDiscountAmount = appliedVoucher ? appliedVoucher.discountAmount : 0;
+
+  const totalSavings = diuDiscountAmount + digitalDiscountAmount + basketDiscountAmount + telcoDiscountAmount + voucherDiscountAmount;
   const netPayable = Math.max(0, subtotal - totalSavings);
+
+  // Is qualifying for ৳1,000+ auto voucher reward?
+  const qualifiesForAutoVoucher = subtotal >= 1000;
+
+  // Handle Voucher Redemption
+  const handleApplyVoucher = (e) => {
+    e.preventDefault();
+    setVoucherError("");
+    const code = voucherInput.trim().toUpperCase();
+    if (!code) return;
+
+    // Check predefined or generated vouchers
+    const found = (vouchers || []).find((v) => v.code === code && v.status === "ACTIVE");
+    if (found) {
+      if (subtotal < (found.minBasket || 0)) {
+        setVoucherError(`Requires minimum order of ৳${found.minBasket}`);
+        return;
+      }
+      setAppliedVoucher(found);
+      setVoucherInput("");
+    } else if (code === "SAVE150") {
+      setAppliedVoucher({
+        code: "SAVE150",
+        discountAmount: 150,
+        note: "Campus Promo Voucher",
+      });
+      setVoucherInput("");
+    } else if (code === "DIU100") {
+      setAppliedVoucher({
+        code: "DIU100",
+        discountAmount: 100,
+        note: "Student Welcome Perk",
+      });
+      setVoucherInput("");
+    } else {
+      setVoucherError("Invalid or expired voucher code");
+    }
+  };
 
   const handleCheckoutClick = () => {
     if (cart.length === 0) return;
     if (isDigitalPayment) {
       setIsQrModalOpen(true);
+    } else {
+      finalizeTransaction();
+    }
+  };
+
+  // Finalize transaction & trigger auto email voucher if >= 1000
+  const finalizeTransaction = () => {
+    if (qualifiesForAutoVoucher && customerEmail) {
+      const newVouch = {
+        id: "vouch-" + Date.now(),
+        code: "DIU-SAVE-" + Math.floor(1000 + Math.random() * 9000),
+        discountAmount: 150,
+        minBasket: 800,
+        customerEmail: customerEmail,
+        customerPhone: customerPhone,
+        status: "ACTIVE",
+        createdAt: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+        source: "৳1,000+ Supermarket Order",
+        note: "৳150 OFF for next store purchase",
+      };
+      setGeneratedVoucherData(newVouch);
+      onVoucherGenerated(newVouch);
+      setIsEmailVoucherModalOpen(true);
     } else {
       setIsReceiptOpen(true);
     }
@@ -140,8 +235,8 @@ export default function PosTerminalView({
       setPaymentSuccess(false);
       setIsCustomerPortalOpen(false);
       setIsQrModalOpen(false);
-      setIsReceiptOpen(true);
-    }, 1200);
+      finalizeTransaction();
+    }, 1000);
   };
 
   // Gateway specifics
@@ -154,7 +249,7 @@ export default function PosTerminalView({
       case "rocket":
         return { name: "DBBL Rocket", color: "bg-purple-700", text: "text-purple-700", num: storeSettings.rocketNumber, logo: "Rocket" };
       default:
-        return { name: "Visa / Mastercard POS", color: "bg-blue-600", text: "text-blue-600", num: "POS Terminal #01", logo: "Card" };
+        return { name: "Cash Counter", color: "bg-slate-700", text: "text-slate-700", num: "Counter #01", logo: "Cash" };
     }
   };
 
@@ -163,10 +258,10 @@ export default function PosTerminalView({
   return (
     <div className="space-y-6">
       
-      {/* Top POS Action & Customer Bar */}
+      {/* Top Customer Quick Presets & Status */}
       <div className="bg-white p-4 rounded-2xl border border-sky-100 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center font-bold shadow-xs">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-600 to-indigo-600 text-white flex items-center justify-center font-bold shadow-xs">
             <Store className="w-5 h-5" />
           </div>
           <div>
@@ -179,33 +274,54 @@ export default function PosTerminalView({
               </span>
             </div>
             <p className="text-xs text-slate-500">
-              {storeSettings.branchName} • Cashier: Register 01
+              {storeSettings.branch} • Cashier: Osman (DIU)
             </p>
           </div>
         </div>
 
-        {/* Quick Customer Switcher */}
-        <div className="flex items-center space-x-2">
+        {/* Quick Customer Profile Switcher */}
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => {
+              setCustomerName("Abdullah Al Osman");
+              setCustomerPhone("01712-345678");
               setCustomerEmail("osman@diu.edu.bd");
               setCustomerId("0242310005101460");
               setPaymentMethod("bkash");
             }}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center space-x-1.5 ${
-              isDiuStudent
+              isDiuStudent && customerName.includes("Osman")
                 ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
                 : "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
             }`}
           >
             <GraduationCap className="w-3.5 h-3.5" />
-            <span>Scan DIU Student Card (25% OFF)</span>
+            <span>DIU Student Card (25% OFF)</span>
           </button>
 
           <button
             onClick={() => {
+              setCustomerName("Dr. Sheikh Faisal");
+              setCustomerPhone("01811-998877");
+              setCustomerEmail("faisal.swe@diu.edu.bd");
+              setCustomerId("FAC-SWE-889");
+              setPaymentMethod("nagad");
+            }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center space-x-1.5 ${
+              customerName.includes("Faisal")
+                ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
+                : "bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100"
+            }`}
+          >
+            <span>DIU Faculty Card (25% + Bonus)</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setCustomerName("Walk-in Customer");
+              setCustomerPhone("01900-112233");
               setCustomerEmail("guest@gmail.com");
-              setCustomerId("WALK-IN-GUEST");
+              setCustomerId("GUEST-01");
               setPaymentMethod("cash");
             }}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
@@ -214,7 +330,7 @@ export default function PosTerminalView({
                 : "bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200"
             }`}
           >
-            <span>Walk-in Customer</span>
+            <span>Walk-in Guest</span>
           </button>
         </div>
       </div>
@@ -248,22 +364,22 @@ export default function PosTerminalView({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Scan Barcode / Search..."
-                className="w-full text-xs pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:border-sky-500 font-mono"
+                placeholder="Scan Barcode or Search..."
+                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-hidden focus:border-sky-500 font-medium"
               />
             </div>
           </div>
 
           {/* Product Items Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 max-h-[580px] overflow-y-auto pr-1">
             {filteredProducts.map((p) => (
               <div
                 key={p.id}
                 onClick={() => addToCart(p)}
-                className="bg-white p-3 rounded-2xl border border-sky-100 hover:border-sky-400 shadow-2xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group active:scale-98"
+                className="bg-white rounded-2xl border border-sky-100 hover:border-sky-400 p-3 shadow-xs hover:shadow-md transition-all cursor-pointer group flex flex-col justify-between"
               >
                 <div>
-                  <div className="relative h-28 bg-slate-50 rounded-xl overflow-hidden mb-2">
+                  <div className="relative w-full h-24 rounded-xl overflow-hidden mb-2 bg-slate-100">
                     <img
                       src={p.image}
                       alt={p.name}
@@ -296,15 +412,16 @@ export default function PosTerminalView({
           <div className="bg-white rounded-2xl border border-sky-100 shadow-xs p-5 flex flex-col justify-between space-y-4">
             
             {/* Customer Details Box */}
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
               <div className="flex items-center justify-between font-bold text-slate-800">
                 <span className="flex items-center">
-                  <GraduationCap className="w-4 h-4 mr-1 text-sky-600" />
-                  Customer Loyalty / DIU ID:
+                  <User className="w-4 h-4 mr-1 text-sky-600" />
+                  Customer Profile &amp; Loyalty:
                 </span>
                 {isDiuStudent ? (
-                  <span className="text-[10px] font-extrabold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
-                    DIU Student Verified 🎓
+                  <span className="text-[10px] font-extrabold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full flex items-center">
+                    <GraduationCap className="w-3 h-3 mr-1" />
+                    DIU Verified (25% OFF)
                   </span>
                 ) : (
                   <span className="text-[10px] font-medium text-slate-500 bg-slate-200 px-2 py-0.5 rounded-full">
@@ -314,20 +431,49 @@ export default function PosTerminalView({
               </div>
 
               <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  placeholder="Student ID"
-                  value={customerId}
-                  onChange={(e) => setCustomerId(e.target.value)}
-                  className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono"
-                />
-                <input
-                  type="email"
-                  placeholder="Email (@diu.edu.bd)"
-                  value={customerEmail}
-                  onChange={(e) => setCustomerEmail(e.target.value)}
-                  className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono"
-                />
+                <div>
+                  <label className="text-[10px] text-slate-500 font-bold block mb-0.5">Customer Name</label>
+                  <input
+                    type="text"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Full Name"
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] text-slate-500 font-bold block mb-0.5">Phone Number</label>
+                  <input
+                    type="text"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    placeholder="01712-345678"
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[10px] text-slate-500 font-bold block mb-0.5">Institutional Email</label>
+                  <input
+                    type="email"
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    placeholder="name@diu.edu.bd"
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] text-slate-500 font-bold block mb-0.5">Student / Membership ID</label>
+                  <input
+                    type="text"
+                    value={customerId}
+                    onChange={(e) => setCustomerId(e.target.value)}
+                    placeholder="0242310005101460"
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono"
+                  />
+                </div>
               </div>
             </div>
 
@@ -344,12 +490,12 @@ export default function PosTerminalView({
               </div>
 
               {cart.length === 0 ? (
-                <div className="py-10 text-center text-slate-400 space-y-2">
+                <div className="py-8 text-center text-slate-400 space-y-1">
                   <Barcode className="w-8 h-8 mx-auto stroke-1 text-slate-300" />
                   <p className="text-xs">No items scanned on POS counter.</p>
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100 max-h-52 overflow-y-auto pr-1">
+                <div className="divide-y divide-slate-100 max-h-44 overflow-y-auto pr-1">
                   {cart.map((item) => (
                     <div key={item.id} className="py-2 flex items-center justify-between text-xs">
                       <div className="flex-1 pr-2">
@@ -386,14 +532,59 @@ export default function PosTerminalView({
               )}
             </div>
 
+            {/* Voucher Code Redemption Input */}
+            <div className="p-3 bg-sky-50/50 rounded-xl border border-sky-100 text-xs space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-700 flex items-center">
+                  <Ticket className="w-3.5 h-3.5 mr-1 text-sky-600" />
+                  Have a Voucher / Promo Code?
+                </span>
+                {appliedVoucher && (
+                  <button
+                    onClick={() => setAppliedVoucher(null)}
+                    className="text-[10px] text-rose-600 font-bold hover:underline"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+
+              {appliedVoucher ? (
+                <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-between font-bold text-xs">
+                  <span>🎟️ Code "{appliedVoucher.code}" Applied</span>
+                  <span>-৳{appliedVoucher.discountAmount} OFF</span>
+                </div>
+              ) : (
+                <form onSubmit={handleApplyVoucher} className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Enter Code (e.g. SAVE150)"
+                    value={voucherInput}
+                    onChange={(e) => setVoucherInput(e.target.value.toUpperCase())}
+                    className="flex-1 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono uppercase"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-lg text-xs transition-colors"
+                  >
+                    Apply
+                  </button>
+                </form>
+              )}
+
+              {voucherError && (
+                <p className="text-[10px] text-rose-600 font-bold">{voucherError}</p>
+              )}
+            </div>
+
             {/* Payment Method Selector */}
-            <div className="space-y-1.5 pt-2 border-t border-slate-100">
+            <div className="space-y-1.5 pt-1 border-t border-slate-100">
               <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                <span>Select POS Payment Method:</span>
+                <span>Payment Gateway:</span>
                 {isDigitalPayment && (
                   <span className="text-[10px] text-sky-700 bg-sky-50 px-2 py-0.5 rounded font-extrabold flex items-center">
                     <QrCode className="w-3 h-3 mr-1" />
-                    Dynamic QR Ready (10% Bonus)
+                    Dynamic QR (10% Bonus)
                   </span>
                 )}
               </label>
@@ -420,11 +611,24 @@ export default function PosTerminalView({
               </div>
             </div>
 
+            {/* ৳1,000+ Auto Voucher Reward Alert */}
+            {qualifiesForAutoVoucher && (
+              <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-xl p-2.5 text-xs text-amber-900 flex items-start space-x-2">
+                <Gift className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-extrabold">🎁 ৳1,000+ Mega Basket Milestone!</p>
+                  <p className="text-[11px] text-amber-800">
+                    A special <strong>৳150 Next-Visit Voucher Code</strong> will be automatically generated and emailed to <span className="font-mono font-bold">{customerEmail}</span> upon checkout!
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Live Pricing Breakdown */}
-            <div className="space-y-2 pt-3 border-t border-slate-200 text-xs">
+            <div className="space-y-1.5 pt-2 border-t border-slate-200 text-xs">
               <div className="flex justify-between text-slate-600">
                 <span>Gross Subtotal:</span>
-                <span>৳{subtotal}</span>
+                <span className="font-bold">৳{subtotal}</span>
               </div>
 
               {diuDiscountAmount > 0 && (
@@ -436,7 +640,7 @@ export default function PosTerminalView({
 
               {digitalDiscountAmount > 0 && (
                 <div className="flex justify-between text-sky-700 font-bold bg-sky-50 p-1.5 rounded-lg">
-                  <span>💳 Digital POS Gateway Bonus (10%)</span>
+                  <span>💳 Digital POS Gateway Bonus ({digitalDiscountPct}%)</span>
                   <span>-৳{digitalDiscountAmount}</span>
                 </div>
               )}
@@ -445,6 +649,13 @@ export default function PosTerminalView({
                 <div className="flex justify-between text-amber-800 font-bold bg-amber-50 p-1.5 rounded-lg">
                   <span>🛍️ Mega Basket Threshold Perk</span>
                   <span>-৳{basketDiscountAmount}</span>
+                </div>
+              )}
+
+              {voucherDiscountAmount > 0 && (
+                <div className="flex justify-between text-purple-700 font-bold bg-purple-50 p-1.5 rounded-lg">
+                  <span>🎟️ Redeemed Voucher ({appliedVoucher.code})</span>
+                  <span>-৳{voucherDiscountAmount}</span>
                 </div>
               )}
 
@@ -511,19 +722,13 @@ export default function PosTerminalView({
               
               {/* Dynamic QR Box */}
               <div className="relative w-56 h-56 mx-auto bg-white p-4 rounded-2xl shadow-md border border-slate-200 flex flex-col items-center justify-center">
-                
-                {/* SVG QR Code Simulation */}
                 <svg className="w-44 h-44 text-slate-900" viewBox="0 0 100 100" fill="currentColor">
-                  {/* Top-left position block */}
                   <rect x="5" y="5" width="25" height="25" rx="3" fill="none" stroke="currentColor" strokeWidth="5"/>
                   <rect x="12" y="12" width="11" height="11" rx="1"/>
-                  {/* Top-right position block */}
                   <rect x="70" y="5" width="25" height="25" rx="3" fill="none" stroke="currentColor" strokeWidth="5"/>
                   <rect x="77" y="12" width="11" height="11" rx="1"/>
-                  {/* Bottom-left position block */}
                   <rect x="5" y="70" width="25" height="25" rx="3" fill="none" stroke="currentColor" strokeWidth="5"/>
                   <rect x="12" y="77" width="11" height="11" rx="1"/>
-                  {/* Data dots */}
                   <rect x="36" y="8" width="5" height="5"/>
                   <rect x="44" y="14" width="5" height="5"/>
                   <rect x="52" y="8" width="5" height="5"/>
@@ -550,7 +755,6 @@ export default function PosTerminalView({
                   <rect x="82" y="78" width="5" height="5"/>
                 </svg>
 
-                {/* Center Gateway Pill */}
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                   <span className={`px-2 py-0.5 rounded-md text-white font-extrabold text-[9px] shadow-md ${gatewayMeta.color}`}>
                     {gatewayMeta.logo}
@@ -565,8 +769,8 @@ export default function PosTerminalView({
                   <strong className="text-slate-800 font-mono">{gatewayMeta.num}</strong>
                 </div>
                 <div className="flex justify-between text-slate-500">
-                  <span>Reference:</span>
-                  <strong className="text-slate-800 font-mono">DSC-POS-849</strong>
+                  <span>Customer:</span>
+                  <strong className="text-slate-800">{customerName}</strong>
                 </div>
                 <div className="flex justify-between text-base font-extrabold text-slate-900 pt-1 border-t border-slate-100">
                   <span>Amount to Pay:</span>
@@ -599,63 +803,66 @@ export default function PosTerminalView({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm animate-fade-in">
           <div className="bg-white w-full max-w-xs rounded-3xl shadow-2xl overflow-hidden border border-slate-200 text-xs">
             
-            <div className={`p-4 text-white text-center ${gatewayMeta.color}`}>
-              <p className="text-[10px] uppercase font-bold tracking-wider opacity-90">Customer Mobile Checkout</p>
-              <h3 className="text-base font-extrabold mt-0.5">{gatewayMeta.name} Gateway</h3>
-              <p className="text-xs text-white/90 font-mono mt-1">Merchant: SmartShop DIU Superstore</p>
+            {/* Phone Top Notch */}
+            <div className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between text-[10px]">
+              <span>9:41 AM</span>
+              <div className="w-16 h-3.5 bg-black rounded-full" />
+              <span>5G 100%</span>
             </div>
 
-            <div className="p-5 space-y-3.5">
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1 text-center">
-                <span className="text-[11px] text-slate-500">Total Payable Bill</span>
-                <p className="text-xl font-extrabold text-slate-900 font-mono">৳{netPayable} BDT</p>
-                <span className="inline-block text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.2 rounded-full">
-                  10% Digital Rebate Included
-                </span>
+            {/* App Header */}
+            <div className={`p-4 text-white text-center ${gatewayMeta.color}`}>
+              <h4 className="font-extrabold text-sm">{gatewayMeta.name}</h4>
+              <p className="text-[10px] text-white/80">DIU Campus Merchant Checkout</p>
+            </div>
+
+            <div className="p-4 space-y-3 bg-slate-50">
+              <div className="bg-white p-3 rounded-2xl border border-slate-200 text-center space-y-1">
+                <p className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">Merchant</p>
+                <p className="font-extrabold text-slate-800">{storeSettings.storeName}</p>
+                <div className="text-2xl font-black text-slate-900 font-mono py-1">
+                  ৳{netPayable}
+                </div>
+                <p className="text-[10px] text-emerald-600 font-bold">
+                  Instant Discount: -৳{totalSavings} saved!
+                </p>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-slate-600">Customer Mobile Account:</label>
-                <input
-                  type="text"
-                  defaultValue="01792-841920"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-slate-600">Transaction ID (TrxID):</label>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-600 mb-1">
+                  Generated Transaction ID (TrxID)
+                </label>
                 <input
                   type="text"
                   value={customerTrxId}
                   onChange={(e) => setCustomerTrxId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono font-bold text-sky-800"
+                  className="w-full px-3 py-2 bg-white rounded-xl border border-slate-200 font-mono text-center font-bold text-slate-800"
                 />
               </div>
 
               <button
                 onClick={handleConfirmCustomerPayment}
                 disabled={paymentSuccess}
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3 rounded-xl text-xs shadow-md shadow-emerald-600/20 flex items-center justify-center space-x-2 transition-all active:scale-98 disabled:opacity-50"
+                className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl shadow-md transition-all active:scale-98 flex items-center justify-center space-x-2"
               >
                 {paymentSuccess ? (
                   <>
-                    <CheckCircle2 className="w-4 h-4 text-white animate-spin" />
-                    <span>Verifying with FlagShip...</span>
+                    <CheckCircle2 className="w-4 h-4 animate-bounce" />
+                    <span>Payment Received!</span>
                   </>
                 ) : (
                   <>
-                    <span>Confirm &amp; Send to POS Register</span>
                     <ArrowRight className="w-4 h-4" />
+                    <span>Tap to Pay ৳{netPayable}</span>
                   </>
                 )}
               </button>
 
               <button
                 onClick={() => setIsCustomerPortalOpen(false)}
-                className="w-full text-center text-slate-400 hover:text-slate-600 text-[11px] font-medium pt-1"
+                className="w-full py-1 text-center text-slate-400 hover:text-slate-600 text-[11px]"
               >
-                Cancel and return to QR
+                Cancel Simulation
               </button>
             </div>
 
@@ -663,117 +870,247 @@ export default function PosTerminalView({
         </div>
       )}
 
-      {/* REALISTIC THERMAL POS RECEIPT MODAL */}
-      {isReceiptOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
-          <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden border border-slate-200 font-mono text-xs">
+      {/* ৳1,000+ AUTOMATED EMAIL VOUCHER SENT MODAL */}
+      {isEmailVoucherModalOpen && generatedVoucherData && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden border border-sky-100 text-xs animate-in zoom-in-95">
             
-            <div className="bg-slate-900 text-white p-3 flex items-center justify-between">
-              <span className="font-bold flex items-center">
-                <Receipt className="w-4 h-4 mr-1.5 text-sky-400" />
-                POS Thermal Invoice
-              </span>
+            {/* Modal Header */}
+            <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 p-5 text-white flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <Gift className="w-6 h-6 text-white" />
+                <div>
+                  <h3 className="font-black text-base">Automatic Voucher Generated!</h3>
+                  <p className="text-[11px] text-amber-100">৳1,000+ Supermarket Reward Triggered</p>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  setIsEmailVoucherModalOpen(false);
+                  setIsReceiptOpen(true);
+                }}
+                className="p-1 rounded-lg text-white/80 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Email Dispatch Simulated Card */}
+            <div className="p-6 space-y-4 bg-[#F8FAFC]">
+              
+              <div className="bg-white p-4 rounded-2xl border border-sky-100 space-y-2 shadow-xs">
+                <div className="flex items-center space-x-2 text-emerald-700 font-bold text-xs pb-2 border-b border-slate-100">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Dispatched to {customerEmail}</span>
+                </div>
+
+                <div className="text-center py-2">
+                  <p className="text-[11px] text-slate-400 uppercase tracking-wider font-bold">Exclusive Voucher Code</p>
+                  <div className="font-mono text-2xl font-black text-sky-900 tracking-widest my-1">
+                    {generatedVoucherData.code}
+                  </div>
+                  <p className="text-emerald-700 font-extrabold text-sm">
+                    ৳{generatedVoucherData.discountAmount} OFF Next Store Visit!
+                  </p>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 space-y-1">
+                  <div className="flex justify-between">
+                    <span>Recipient Customer:</span>
+                    <strong className="text-slate-800">{customerName}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Phone:</span>
+                    <strong className="text-slate-800 font-mono">{customerPhone}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Validity:</span>
+                    <strong className="text-slate-800">30 Days (Campus Store)</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center space-x-3">
+                <button
+                  onClick={() => {
+                    navigator.clipboard.writeText(generatedVoucherData.code);
+                    setCopiedCode(true);
+                    setTimeout(() => setCopiedCode(false), 2000);
+                  }}
+                  className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center space-x-1.5 transition-colors"
+                >
+                  {copiedCode ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                  <span>{copiedCode ? "Copied!" : "Copy Code"}</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setIsEmailVoucherModalOpen(false);
+                    setIsReceiptOpen(true);
+                  }}
+                  className="flex-1 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs flex items-center justify-center space-x-1.5 shadow-md shadow-sky-600/20 transition-all"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>Print Receipt</span>
+                </button>
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      {/* THERMAL SUPERMARKET RECEIPT MODAL */}
+      {isReceiptOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden border border-slate-200 text-xs">
+            
+            {/* Header */}
+            <div className="bg-slate-900 text-white p-4 flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <Receipt className="w-4 h-4 text-sky-400" />
+                <span className="font-bold text-xs">Thermal Receipt Preview</span>
+              </div>
               <button
                 onClick={() => setIsReceiptOpen(false)}
-                className="p-1 text-slate-400 hover:text-white"
+                className="p-1 rounded-lg text-slate-400 hover:text-white"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-6 space-y-4 bg-[#FCFDFD] text-slate-800">
+            {/* Printable Paper Canvas */}
+            <div className="p-6 bg-[#FAFAFA] font-mono text-[11px] text-slate-800 space-y-3 max-h-[460px] overflow-y-auto">
               
               <div className="text-center space-y-1">
-                <h3 className="font-extrabold text-sm uppercase tracking-wider text-slate-900">
-                  {storeSettings.storeName}
-                </h3>
-                <p className="text-[10px] text-slate-500">{storeSettings.branchName}</p>
-                <p className="text-[10px] text-slate-500">BIN: 0049210492 • Mushak-6.3</p>
-                <p className="text-[10px] text-slate-400">Date: {new Date().toLocaleString()}</p>
-                <div className="border-b border-dashed border-slate-300 my-2" />
+                <h3 className="font-black text-sm uppercase tracking-wider">{storeSettings.storeName}</h3>
+                <p className="text-[10px] text-slate-500">{storeSettings.branch}</p>
+                <p className="text-[10px] text-slate-500">VAT Reg: BIN-002948192-01</p>
+                <p className="text-[9px] text-slate-400 pt-1">
+                  Date: {new Date().toLocaleDateString()} {new Date().toLocaleTimeString()}
+                </p>
               </div>
 
-              <div className="text-[11px] space-y-0.5">
-                <p>Customer: <strong className="text-slate-900">{customerEmail}</strong></p>
-                <p>Student ID: <strong className="text-slate-900">{customerId}</strong></p>
-                <p>Payment: <strong className="uppercase text-sky-700">{paymentMethod} POS</strong></p>
-                {isDigitalPayment && (
-                  <p className="text-emerald-700 font-bold">TrxID: {customerTrxId}</p>
-                )}
-                <div className="border-b border-dashed border-slate-300 my-2" />
+              {/* Customer Info */}
+              <div className="border-t border-b border-dashed border-slate-300 py-1.5 space-y-0.5 text-[10px]">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Customer:</span>
+                  <span className="font-bold">{customerName}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Phone:</span>
+                  <span>{customerPhone}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Email:</span>
+                  <span>{customerEmail}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Cashier:</span>
+                  <span>Osman (0242310005101460)</span>
+                </div>
               </div>
 
-              <div className="space-y-1.5 text-[11px]">
-                {cart.map((item) => (
-                  <div key={item.id} className="flex justify-between">
-                    <span className="truncate max-w-[190px]">
-                      {item.name} × {item.qty}
-                    </span>
-                    <span className="font-bold">৳{item.price * item.qty}</span>
+              {/* Items List */}
+              <div className="space-y-1">
+                <div className="flex justify-between font-bold border-b border-slate-200 pb-1 text-[10px]">
+                  <span>Item Description</span>
+                  <span>Total</span>
+                </div>
+                {cart.map((i) => (
+                  <div key={i.id} className="flex justify-between text-[10px]">
+                    <span className="truncate max-w-[160px]">{i.name} (x{i.qty})</span>
+                    <span>৳{i.price * i.qty}</span>
                   </div>
                 ))}
-                <div className="border-b border-dashed border-slate-300 my-2" />
               </div>
 
-              <div className="space-y-1 text-[11px]">
+              {/* Financial Breakdown */}
+              <div className="border-t border-dashed border-slate-300 pt-2 space-y-1 text-[10px]">
                 <div className="flex justify-between">
-                  <span>Gross Total:</span>
+                  <span>Gross Subtotal:</span>
                   <span>৳{subtotal}</span>
                 </div>
 
                 {diuDiscountAmount > 0 && (
                   <div className="flex justify-between text-emerald-700 font-bold">
-                    <span>DIU Student Disc (25%):</span>
+                    <span>DIU Campus Discount ({diuDiscountPct}%):</span>
                     <span>-৳{diuDiscountAmount}</span>
                   </div>
                 )}
 
                 {digitalDiscountAmount > 0 && (
                   <div className="flex justify-between text-sky-700 font-bold">
-                    <span>Digital POS Cashback (10%):</span>
+                    <span>Digital POS Rebate ({digitalDiscountPct}%):</span>
                     <span>-৳{digitalDiscountAmount}</span>
                   </div>
                 )}
 
                 {basketDiscountAmount > 0 && (
                   <div className="flex justify-between text-amber-800 font-bold">
-                    <span>Mega Basket Rebate:</span>
+                    <span>Mega Basket Perk:</span>
                     <span>-৳{basketDiscountAmount}</span>
                   </div>
                 )}
 
-                <div className="border-b border-slate-900 pt-1" />
-                <div className="flex justify-between text-sm font-extrabold text-slate-900 pt-1">
-                  <span>NET PAID:</span>
-                  <span>৳{netPayable}</span>
+                {voucherDiscountAmount > 0 && (
+                  <div className="flex justify-between text-purple-700 font-bold">
+                    <span>Voucher Applied ({appliedVoucher.code}):</span>
+                    <span>-৳{voucherDiscountAmount}</span>
+                  </div>
+                )}
+
+                <div className="flex justify-between">
+                  <span>VAT ({storeSettings.vatPct}% Included):</span>
+                  <span>৳{Math.round(netPayable * (storeSettings.vatPct / 100))}</span>
+                </div>
+
+                <div className="flex justify-between text-xs font-black pt-1 border-t border-slate-300 text-slate-900">
+                  <span>NET TOTAL PAID:</span>
+                  <span>৳{netPayable} BDT</span>
+                </div>
+
+                <div className="flex justify-between text-[10px] text-slate-500 pt-1">
+                  <span>Paid Via:</span>
+                  <span className="font-bold uppercase">{paymentMethod}</span>
+                </div>
+                <div className="flex justify-between text-[10px] text-slate-500">
+                  <span>TrxID:</span>
+                  <span className="font-bold">{customerTrxId}</span>
                 </div>
               </div>
 
-              <div className="text-center pt-3 space-y-2">
-                <div className="w-48 h-10 mx-auto bg-slate-900 text-white flex items-center justify-center tracking-widest text-xs font-mono font-bold">
-                  |||||||||||||||||||||||||||||
+              {/* Barcode Footer */}
+              <div className="text-center pt-2 space-y-1 border-t border-dashed border-slate-300">
+                <div className="tracking-widest font-black text-sm">
+                  ||| | ||||| || |||| |||
                 </div>
-                <p className="text-[10px] font-bold text-slate-600">
-                  Thank You For Shopping At DIU SmartShop!
+                <p className="text-[9px] text-slate-400">
+                  THANK YOU FOR SHOPPING AT SMARTSHOP!
                 </p>
-                <p className="text-[9px] text-slate-400">Powered by FlagShip Feature-Flag Cloud Engine</p>
               </div>
 
             </div>
 
-            <div className="p-3 bg-slate-100 border-t border-slate-200 flex space-x-2">
+            {/* Print Trigger Button */}
+            <div className="p-4 bg-white border-t border-slate-100 flex items-center justify-between">
               <button
-                onClick={() => window.print()}
-                className="flex-1 bg-slate-900 hover:bg-slate-800 text-white font-bold py-2 rounded-xl text-xs flex items-center justify-center space-x-1.5"
+                onClick={() => {
+                  clearCart();
+                  setIsReceiptOpen(false);
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100"
               >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Print Physical Receipt</span>
+                Close &amp; Next Order
               </button>
               <button
-                onClick={() => setIsReceiptOpen(false)}
-                className="px-4 py-2 bg-white text-slate-700 font-bold rounded-xl text-xs border border-slate-300"
+                onClick={() => window.print()}
+                className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center space-x-1.5 shadow-md"
               >
-                Done
+                <Printer className="w-4 h-4" />
+                <span>Print Thermal Receipt</span>
               </button>
             </div>
 

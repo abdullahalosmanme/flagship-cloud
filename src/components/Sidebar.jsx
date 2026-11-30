@@ -7,20 +7,26 @@ import {
   Settings, 
   Cpu, 
   MapPin, 
-  ShieldCheck,
-  User,
-  Terminal
+  Ticket,
+  ChevronRight
 } from "lucide-react";
 
-export default function Sidebar({ activeTab, setActiveTab, rulesCount, productsCount, isMobileOpen, setIsMobileOpen }) {
-  const menuItems = [
+export default function Sidebar({ 
+  activeTab, 
+  setActiveTab, 
+  rulesCount, 
+  productsCount, 
+  vouchersCount = 0,
+  isMobileOpen, 
+  setIsMobileOpen 
+}) {
+  const retailMenuItems = [
     { id: "DASHBOARD", label: "Dashboard Overview", icon: LayoutDashboard, badge: null },
     { id: "POS_REGISTER", label: "POS Cash Register", icon: Store, badge: "Live POS" },
     { id: "INVENTORY", label: "Products & Stock", icon: Package, badge: `${productsCount}` },
+    { id: "VOUCHERS", label: "Coupons & Vouchers", icon: Ticket, badge: `${vouchersCount} Active` },
     { id: "HQ_RULES", label: "Promotion Rules", icon: Sliders, badge: `${rulesCount} Active` },
     { id: "SETTINGS", label: "Store & Gateways", icon: Settings, badge: null },
-    { id: "API_TESTER", label: "REST API Simulator", icon: Terminal, badge: "p99 < 50µs" },
-    { id: "SPECS", label: "Course Arch (SAD)", icon: Cpu, badge: "Spec" },
   ];
 
   return (
@@ -51,12 +57,12 @@ export default function Sidebar({ activeTab, setActiveTab, rulesCount, productsC
           </div>
         </div>
 
-        {/* Navigation Menu */}
+        {/* Retail Operations Menu */}
         <div className="p-3 space-y-1">
           <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Main Management
+            Store Operations
           </p>
-          {menuItems.map((item) => {
+          {retailMenuItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (
@@ -91,12 +97,41 @@ export default function Sidebar({ activeTab, setActiveTab, rulesCount, productsC
             );
           })}
         </div>
+
+        {/* Academic SAD Section (Subtle & clean at bottom) */}
+        <div className="p-3 pt-2">
+          <p className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Academic Reference
+          </p>
+          <button
+            onClick={() => {
+              setActiveTab("SPECS");
+              if (setIsMobileOpen) setIsMobileOpen(false);
+            }}
+            className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+              activeTab === "SPECS"
+                ? "bg-indigo-600 text-white shadow-xs"
+                : "text-slate-500 hover:bg-indigo-50/60 hover:text-indigo-700"
+            }`}
+          >
+            <div className="flex items-center space-x-2.5">
+              <Cpu className={`w-4 h-4 ${activeTab === "SPECS" ? "text-white" : "text-indigo-500"}`} />
+              <span>Course Architecture (SAD)</span>
+            </div>
+            <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded ${
+              activeTab === "SPECS" ? "bg-white/20 text-white" : "bg-indigo-50 text-indigo-700"
+            }`}>
+              8 Patterns
+            </span>
+          </button>
+        </div>
+
       </div>
 
       {/* Bottom User Card */}
       <div className="p-4 border-t border-sky-100 bg-slate-50/60">
         <div className="flex items-center space-x-3">
-          <div className="w-8 h-8 rounded-full bg-sky-200 text-sky-800 flex items-center justify-center font-bold text-xs">
+          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-sky-500 to-indigo-600 text-white flex items-center justify-center font-bold text-xs shadow-xs">
             AO
           </div>
           <div className="flex-1 min-w-0">
@@ -111,7 +146,7 @@ export default function Sidebar({ activeTab, setActiveTab, rulesCount, productsC
           </span>
           <span className="text-emerald-700 font-bold flex items-center">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1 animate-pulse" />
-            Live Sync
+            POS Live
           </span>
         </div>
       </div>
