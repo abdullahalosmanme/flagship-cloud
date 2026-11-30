@@ -36,12 +36,20 @@ export default function HqManagerView({
     value: "@diu.edu.bd",
     discountPct: 20,
     perk: "Special Retail Privilege on POS",
+    sendEmailVoucher: false,
+    voucherAmount: 150,
     enabled: true,
   });
 
   const handleToggleRule = (id) => {
     setRules((prev) =>
       prev.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r))
+    );
+  };
+
+  const handleToggleEmailVoucher = (id) => {
+    setRules((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, sendEmailVoucher: !r.sendEmailVoucher } : r))
     );
   };
 
@@ -277,6 +285,37 @@ export default function HqManagerView({
                   <span>{rule.perk}</span>
                 </div>
 
+                {/* Auto Email Voucher Dispatch Toggle */}
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <span className="text-base">✉️</span>
+                    <div>
+                      <span className="text-[11px] font-bold text-slate-800 block">
+                        Auto Email Voucher on Match
+                      </span>
+                      <span className="text-[10px] text-slate-500">
+                        {rule.sendEmailVoucher 
+                          ? `Emails ৳${rule.voucherAmount || 150} voucher for next order` 
+                          : "Email voucher dispatch disabled"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleToggleEmailVoucher(rule.id)}
+                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                      rule.sendEmailVoucher ? "bg-sky-600" : "bg-slate-300"
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                        rule.sendEmailVoucher ? "translate-x-4" : "translate-x-0"
+                      }`}
+                    />
+                  </button>
+                </div>
+
                 <div className="flex items-center justify-between text-[11px] pt-1">
                   <span className="text-slate-400 text-[10px]">POS Terminal Status:</span>
                   <span className={`font-bold px-2 py-0.5 rounded-full text-[10px] ${
@@ -447,6 +486,40 @@ export default function HqManagerView({
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
                   />
                 </div>
+              </div>
+
+              {/* Email Voucher Dispatch Option */}
+              <div className="p-3 rounded-xl bg-sky-50/60 border border-sky-100 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="text-xs font-bold text-slate-800 block">
+                      ✉️ Dispatch Automated Email Voucher?
+                    </span>
+                    <span className="text-[10px] text-slate-500">
+                      Sends customer a voucher code for their next purchase
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={newRule.sendEmailVoucher}
+                    onChange={(e) => setNewRule({ ...newRule, sendEmailVoucher: e.target.checked })}
+                    className="w-4 h-4 rounded text-sky-600 focus:ring-sky-500 cursor-pointer"
+                  />
+                </div>
+
+                {newRule.sendEmailVoucher && (
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-700 block mb-0.5">
+                      Voucher Discount Amount (৳ BDT) for Next Order:
+                    </label>
+                    <input
+                      type="number"
+                      value={newRule.voucherAmount}
+                      onChange={(e) => setNewRule({ ...newRule, voucherAmount: Number(e.target.value) })}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold font-mono"
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="pt-2 flex justify-end space-x-3">

@@ -44,6 +44,7 @@ export default function PosTerminalView({
   },
   vouchers = [],
   onVoucherGenerated = () => {},
+  onVoucherRedeemed = () => {},
   onTransactionCompleted = () => {}
 }) {
   const productList = products && products.length > 0 ? products : initialPosProducts;
@@ -63,10 +64,29 @@ export default function PosTerminalView({
   const [customerId, setCustomerId] = useState("0242310005101460");
   const [paymentMethod, setPaymentMethod] = useState("bkash");
 
-  // Voucher redemption input
+  // Voucher redemption input & auto-detection for repeat customers
   const [voucherInput, setVoucherInput] = useState("");
   const [appliedVoucher, setAppliedVoucher] = useState(null);
+  const [autoDetectedVoucher, setAutoDetectedVoucher] = useState(null);
   const [voucherError, setVoucherError] = useState("");
+
+  // Automatically detect customer unredeemed vouchers from previous orders
+  React.useEffect(() => {
+    if (!customerEmail) return;
+    const clean = customerEmail.trim().toLowerCase();
+    const existingActive = (vouchers || []).find(
+      (v) => v.customerEmail && v.customerEmail.trim().toLowerCase() === clean && v.status === "ACTIVE"
+    );
+    if (existingActive) {
+      setAppliedVoucher(existingActive);
+      setAutoDetectedVoucher(existingActive);
+    } else {
+      if (autoDetectedVoucher) {
+        setAppliedVoucher(null);
+        setAutoDetectedVoucher(null);
+      }
+    }
+  }, [customerEmail, vouchers]);
 
   // Modals state
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
@@ -160,8 +180,13 @@ export default function PosTerminalView({
   const totalSavings = diuDiscountAmount + digitalDiscountAmount + basketDiscountAmount + telcoDiscountAmount + voucherDiscountAmount;
   const netPayable = Math.max(0, subtotal - totalSavings);
 
-  // Is qualifying for ৳1,000+ auto voucher reward?
-  const qualifiesForAutoVoucher = subtotal >= 1000;
+  // Check if active promotional rules have Auto Email Voucher enabled for this order
+  const activeBasketRule = rules.find(
+    (r) => r.attribute === "cart_total" && r.enabled && masterKillSwitch && subtotal >= Number(r.value || 1000)
+  );
+  const isEmailVoucherRuleEnabled = activeBasketRule ? activeBasketRule.sendEmailVoucher : (subtotal >= 1000);
+  const voucherDiscountVal = activeBasketRule?.voucherAmount || 150;
+  const voucherThresholdVal = Number(activeBasketRule?.value || 1000);
 
   // Handle Voucher Redemption
   const handleApplyVoucher = (e) => {
@@ -207,7 +232,7 @@ export default function PosTerminalView({
     }
   };
 
-  // Finalize transaction, record history, & trigger auto email voucher if >= 1000
+  // Finalize transaction, record history, & trigger auto email voucher if rule enabled
   const finalizeTransaction = (customTrxId) => {
     const finalTrx = customTrxId || customerTrxId || ("TRX" + Math.floor(100000 + Math.random() * 900000));
     const txId = "TX-" + Math.floor(100000 + Math.random() * 900000);
@@ -215,21 +240,26 @@ export default function PosTerminalView({
     const timestamp = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + " • " + now.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
     let newVouch = null;
-    if (qualifiesForAutoVoucher && customerEmail) {
+    if (isEmailVoucherRuleEnabled && customerEmail) {
       newVouch = {
         id: "vouch-" + Date.now(),
         code: "DIU-SAVE-" + Math.floor(1000 + Math.random() * 9000),
-        discountAmount: 150,
+        discountAmount: voucherDiscountVal,
         minBasket: 800,
         customerEmail: customerEmail,
         customerPhone: customerPhone,
         status: "ACTIVE",
         createdAt: now.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-        source: "৳1,000+ Supermarket Order",
-        note: "৳150 OFF for next store purchase",
+        source: `৳${voucherThresholdVal}+ Order Reward`,
+        note: `৳${voucherDiscountVal} OFF for next store purchase`,
       };
       setGeneratedVoucherData(newVouch);
       onVoucherGenerated(newVouch);
+    }
+
+    // Mark applied voucher as REDEEMED so customer cannot use it again
+    if (appliedVoucher && appliedVoucher.id) {
+      onVoucherRedeemed(appliedVoucher.id);
     }
 
     const txRecord = {
@@ -562,6 +592,26 @@ export default function PosTerminalView({
               )}
             </div>
 
+            {/* Auto-Detected Customer Previous Reward */}
+            {autoDetectedVoucher && (
+              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 text-xs flex items-center justify-between animate-in fade-in">
+                <div className="flex items-center space-x-2">
+                  <span className="text-base">🎉</span>
+                  <div>
+                    <span className="font-extrabold block text-emerald-900">
+                      Welcome Back! Unredeemed Voucher Auto-Calculated:
+                    </span>
+                    <span className="text-[10px] text-emerald-700">
+                      Code: <strong className="font-mono">{autoDetectedVoucher.code}</strong> • ৳{autoDetectedVoucher.discountAmount} Discount Applied
+                    </span>
+                  </div>
+                </div>
+                <span className="text-xs font-black text-emerald-700 bg-white px-2.5 py-1 rounded shadow-2xs font-mono">
+                  -৳{autoDetectedVoucher.discountAmount}
+                </span>
+              </div>
+            )}
+
             {/* Voucher Code Redemption Input */}
             <div className="p-3 bg-sky-50/50 rounded-xl border border-sky-100 text-xs space-y-2">
               <div className="flex items-center justify-between">
@@ -571,7 +621,10 @@ export default function PosTerminalView({
                 </span>
                 {appliedVoucher && (
                   <button
-                    onClick={() => setAppliedVoucher(null)}
+                    onClick={() => {
+                      setAppliedVoucher(null);
+                      setAutoDetectedVoucher(null);
+                    }}
                     className="text-[10px] text-rose-600 font-bold hover:underline"
                   >
                     Remove
@@ -641,14 +694,14 @@ export default function PosTerminalView({
               </div>
             </div>
 
-            {/* ৳1,000+ Auto Voucher Reward Alert */}
-            {qualifiesForAutoVoucher && (
-              <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-xl p-2.5 text-xs text-amber-900 flex items-start space-x-2">
-                <Gift className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            {/* Auto Email Voucher Alert based on Promotional Rule Toggle */}
+            {isEmailVoucherRuleEnabled && (
+              <div className="bg-gradient-to-r from-sky-50 via-indigo-50 to-blue-50 border border-sky-200 rounded-xl p-2.5 text-xs text-sky-900 flex items-start space-x-2 animate-in fade-in">
+                <Mail className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-extrabold">🎁 ৳1,000+ Mega Basket Milestone!</p>
-                  <p className="text-[11px] text-amber-800">
-                    A special <strong>৳150 Next-Visit Voucher Code</strong> will be automatically generated and emailed to <span className="font-mono font-bold">{customerEmail}</span> upon checkout!
+                  <p className="font-extrabold">✉️ Auto Email Voucher Rule Active ({activeBasketRule?.name || "Order Threshold"})</p>
+                  <p className="text-[11px] text-sky-800">
+                    Order threshold met! An exclusive <strong>৳{voucherDiscountVal} Next-Visit Voucher Code</strong> will be automatically dispatched to <span className="font-mono font-bold text-sky-950">{customerEmail}</span> on checkout!
                   </p>
                 </div>
               </div>

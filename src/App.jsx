@@ -54,6 +54,8 @@ const initialRules = [
     value: "1000",
     discountPct: 10,
     perk: "৳100 Instant Discount + Auto ৳150 Next-Visit Voucher Emailed",
+    sendEmailVoucher: true,
+    voucherAmount: 150,
     enabled: true,
   },
   {
@@ -271,6 +273,12 @@ export default function App() {
     setVouchers((prev) => [newVoucher, ...prev]);
   };
 
+  const handleVoucherRedeemed = (voucherId) => {
+    setVouchers((prev) =>
+      prev.map((v) => (v.id === voucherId ? { ...v, status: "REDEEMED" } : v))
+    );
+  };
+
   const handleTransactionCompleted = (newTx) => {
     setTransactions((prev) => [newTx, ...prev]);
   };
@@ -370,6 +378,7 @@ export default function App() {
               storeSettings={storeSettings}
               vouchers={vouchers}
               onVoucherGenerated={handleVoucherGenerated}
+              onVoucherRedeemed={handleVoucherRedeemed}
               onTransactionCompleted={handleTransactionCompleted}
             />
           )}
