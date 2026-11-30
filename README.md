@@ -1,57 +1,79 @@
 # FlagShip POS ⚡ — Smart Retail Feature-Flag & Gradual-Rollout Engine
 ### Point of Sale (POS) Architecture for Super Shop & Campus Retail
 **Course:** Software Architecture & Design | **University:** Daffodil International University (DIU)  
-**Lead Architect / Student:** Abdullah Al Osman (Student ID: `0242310005101460`)
+**Lead Architect / Student:** Abdullah Al Osman (Student ID: `0242310005101460`)  
+**Department:** Department of Software Engineering (SWE)
 
 ---
 
 ## 🏬 Executive Summary
-**FlagShip POS** is an enterprise-grade Point of Sale (POS) and retail promotion management system engineered for high-throughput retail superstores (like Shwapno, Meena Bazar, and the DIU Campus Smart Superstore). 
+**FlagShip POS** is an enterprise-grade retail Point of Sale (POS) and dynamic promotion engine engineered for modern superstores (such as Shwapno, Meena Bazar, and the DIU Campus Smart Superstore).
 
-Powered by a self-hosted Feature-Flag engine and Spring Boot Starter architecture, it enables cash registers to scan items, identify student loyalty cards, and calculate dynamic payment bonuses in **under 20 microseconds locally**, without ever blocking cashier lines even during total network or server outages.
+Designed with a modern sidebar layout and high-throughput architecture, it enables cash registers to scan items, identify student loyalty credentials, dynamically generate digital payment QR codes (bKash, Nagad, Rocket), and calculate tiered discounts in **under 20 microseconds locally**, ensuring retail lanes never stall even during network outages.
 
 ---
 
-## 🛒 Key POS Features Included
+## 🛒 Key System Modules & Features
 
-1. **🛒 Live Touchscreen Cash Register (POS Terminal):**
-   - Full product catalog across Groceries, Pantry & Rice, Snacks & Drinks, and Personal Care.
-   - Real-time barcode item scanning with quantity modification.
-   - Dynamic customer identification: Student ID (`0242310005101460`) and DIU Email (`@diu.edu.bd`).
-   - Payment Gateway Selector: Cash (COD), bKash POS, Nagad Merchant, Visa/Mastercard.
-   - **Printable Thermal Supermarket Invoice:** Full itemized VAT receipt modal with printable barcode.
+### 1. 📊 Super Shop Executive Dashboard
+- **Live Sales & Revenue KPI Cards:** Real-time metrics for today's gross revenue, DIU campus rebates distributed, active promotion flags, and total shelf inventory units.
+- **Recent Register Transactions Feed:** Live feed of cashier transactions with timestamp, student IDs, items purchased, and savings breakdown.
+- **Payment Method Distribution:** Real-time analytics tracking revenue share across bKash, Nagad, Rocket, and Cash.
 
-2. **🎛️ Headquarters (HQ) Promotion & Rule Manager:**
-   - 🎓 **DIU Student Privilege Offer (25% OFF):** Dynamic discount slider & instant toggle.
-   - 💳 **bKash / Nagad POS Terminal Bonus (10% OFF):** Extra instant discount when paying digitally.
-   - 🛍️ **Mega Basket Threshold Perk (৳1,000+):** Spend ৳1,000 or more to unlock ৳100 rebate + Free Shahi Borhani voucher.
-   - 🌙 **Late-Night Study Fuel:** Evening study session snack perks.
-   - ⚡ **Emergency Kill Switch:** Single master button to instantly freeze or halt promotions across all branch cash lanes.
-   - 🎚️ **FR3 & QA4 Sticky Gradual Rollout:** Murmur3 deterministic hashing for loyalty membership rollout.
-   - ➕ **Dynamic Custom Rule Builder:** Managers can create any new retail promotion rule dynamically!
+### 2. 🛒 Touchscreen POS Cash Register Terminal
+- **Dynamic Catalog & Search:** Fast product search by name or 10-digit barcode across categories (Pantry & Rice, Snacks & Drinks, Groceries, Personal Care).
+- **Student Loyalty Detection:** Live evaluation of student card ID (`0242310005101460`) and DIU institutional email (`osman@diu.edu.bd`).
+- **Dynamic Multi-Rule Discount Engine:** Automatic real-time stacking of DIU student privilege (25%), digital payment rebate (10%), and mega basket thresholds.
+- **Dynamic QR Code Payment Modal:** Cashier triggers a live QR code for bKash Merchant, Nagad Sheba, or Rocket with exact bill amounts.
+- **Customer Mobile Portal Simulation:** Interactive portal simulating customer scanning the QR code on their smartphone, reviewing the live discounted bill, and submitting their TrxID.
+- **Printable Thermal Supermarket Receipt:** High-resolution itemized VAT tax receipt with transaction ID, cashier name, barcode, and print command.
 
-3. **⚡ Live REST API Simulator:**
-   - Evaluates POS transaction context (`GET /api/v1/pos/evaluate`) in `< 50 µs` (QA1 compliant).
+### 3. 📦 Products & Inventory Catalog Manager
+- **Product Management:** Complete grid showing SKU images, 10-digit barcodes, category badges, unit prices, and stock counters.
+- **Add New Product Modal:** Easily add new retail products with custom prices, categories, barcodes, and stock that immediately appear in the POS register.
+- **Stock Replenishment Controls:** Quick buttons to adjust shelf inventory stock levels on the fly.
 
-4. **🎓 Academic Architecture (Software Architecture & Design):**
-   - 8 Design Patterns (Chain of Responsibility, Strategy, Composite, Observer, Proxy/Decorator, Command, Builder, Singleton).
-   - CAP Theorem AP Architecture Analysis (Why high-volume supermarket registers must prioritize Availability over synchronous blocking).
+### 4. 🎛️ HQ Promotion Rules & FlagShip Engine
+- **DIU Campus Privilege Rule (25% OFF):** Configurable discount percentage and real-time toggle.
+- **Digital Payment Cashback (10% OFF):** Instant rebate for bKash, Nagad, Rocket, or Card checkout.
+- **Mega Basket Threshold Perk (৳1,000+):** Unlocks ৳100 discount + Free Shahi Borhani voucher.
+- **Master Emergency Kill-Switch:** Instantly disengage all promotional rules across all terminals within milliseconds.
+- **Dynamic Custom Rule Builder:** Managers can add arbitrary rule conditions based on customer attributes anytime.
+
+### 5. ⚙️ Store & Payment Gateway Settings
+- **Store & Branch Identity:** Configure store name, campus location, VAT rate (%), and currency symbol (`৳ BDT`).
+- **Merchant Account Settings:** Configure dedicated bKash Merchant number, Nagad Sheba number, and Rocket DBBL account.
+
+### 6. 🎓 Course Architecture & SAD Academic Compliance
+- **8 Design Patterns:** Chain of Responsibility, Strategy, Composite, Observer, Proxy/Decorator, Command, Builder, Singleton.
+- **CAP Theorem Analysis:** Architectural justification for AP (Availability + Partition Tolerance) in retail checkout environments.
 
 ---
 
 ## 💾 Database Architecture (Do I Need Any External Database?)
 
-* **For Vercel & Web Deployment:** **NO external database required!**  
-  The application utilizes high-speed **In-Memory Cache & Browser Storage (`localStorage`)**. This guarantees that all rules and discounts persist across reloads with zero latency and zero hosting costs.
-* **For Spring Boot Backend / POS Terminals:**  
-  Uses an **Embedded H2 In-Memory Database**. It boots automatically in memory alongside the Spring application without requiring separate MySQL or PostgreSQL installations on local PCs.
+* **For Web & Vercel Deployment:** **NO external database required!**  
+  The system utilizes a high-speed **In-Memory Cache paired with browser `localStorage`**. This ensures zero server costs, zero setup friction, sub-millisecond evaluation (< 20 µs), and persistent storage across page reloads.
+* **For Spring Boot Backend / Enterprise Terminals:**  
+  Designed for an **Embedded H2 In-Memory Database** and `ConcurrentHashMap`. It starts automatically inside the application process without requiring MySQL, PostgreSQL, or MongoDB installation.
 
 ---
 
-## 🚀 How to Run Locally
+## 🚀 Running the Project Locally
 
 ```bash
+# Navigate to the console directory
 cd "New Project/flagship-cloud-console"
+
+# Install dependencies (if not already installed)
+npm install
+
+# Start the Vite development server
 npm run dev
 ```
+
 Open [http://localhost:5173](http://localhost:5173) in your browser.
+To produce a production bundle:
+```bash
+npm run build
+```
