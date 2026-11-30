@@ -2,8 +2,8 @@
 /**
  * Plugin Name: FlagShip Engine — Dynamic Feature Flags & Discounts
  * Plugin URI: https://github.com/abdullahalosmanme/flagship-cloud
- * Description: Connects WooCommerce (webnexifyit.com/store) with FlagShip Feature-Flag Cloud API. Applies real-time DIU Student discounts (@diu.edu.bd) and Digital Gateway bonuses (Manual bKash, Nagad, Rocket 10%) vs Cash on Delivery.
- * Version: 1.1.0
+ * Description: Connects WooCommerce (webnexifyit.com/store) with FlagShip Feature-Flag Cloud API. Applies real-time DIU Student discounts (@diu.edu.bd) instantly on typing email, and Digital Gateway bonuses (Manual bKash, Nagad, Rocket 10%) vs Cash on Delivery.
+ * Version: 1.2.0
  * Author: Abdullah Al Osman (Student ID: 0242310005101460)
  * Author URI: https://daffodilvarsity.edu.bd
  * Text Domain: flagship-engine
@@ -37,7 +37,7 @@ class FlagShip_Engine_Plugin {
         add_action('woocommerce_cart_calculate_fees', array($this, 'apply_flagship_discounts'), 20, 1);
         add_action('woocommerce_before_checkout_form', array($this, 'display_checkout_notices'), 10);
 
-        // Instant AJAX live checkout refresh when customer switches gateways
+        // Instant AJAX live checkout refresh when customer types email or switches payment
         add_action('wp_footer', array($this, 'checkout_ajax_refresh_script'));
     }
 
@@ -81,7 +81,7 @@ class FlagShip_Engine_Plugin {
                         <h1 style="font-size: 20px; font-weight: 700; color: #0f172a; margin: 0;">FlagShip Feature-Flag Cloud Connector</h1>
                         <p style="color: #64748b; font-size: 13px; margin: 4px 0 0 0;">Connected Store: <strong>webnexifyit.com/store</strong> | Author: Abdullah Al Osman</p>
                     </div>
-                    <span style="background: #e0f2fe; color: #0369a1; padding: 4px 12px; border-radius: 9999px; font-size: 12px; font-weight: 600;">v1.1.0 Active</span>
+                    <span style="background: #e0f2fe; color: #0369a1; padding: 4px 12px; border-radius: 9999px; font-size: 12px; font-weight: 600;">v1.2.0 Active</span>
                 </div>
 
                 <form method="post" action="options.php">
@@ -118,7 +118,7 @@ class FlagShip_Engine_Plugin {
                             <th scope="row" style="font-weight: 600;">DIU Student Discount (%)</th>
                             <td>
                                 <input type="number" name="<?php echo $this->option_key; ?>[diu_discount_pct]" value="<?php echo esc_attr($options['diu_discount_pct']); ?>" min="1" max="100" style="width: 100px; border-radius: 6px;"> %
-                                <p class="description">Applied automatically when billing email ends with <code>@diu.edu.bd</code> or <code>@daffodilvarsity.edu.bd</code>.</p>
+                                <p class="description">Applied automatically as soon as customer writes a <code>@diu.edu.bd</code> or <code>@daffodilvarsity.edu.bd</code> email.</p>
                             </td>
                         </tr>
 
@@ -126,7 +126,7 @@ class FlagShip_Engine_Plugin {
                             <th scope="row" style="font-weight: 600;">Digital / Manual bKash Bonus (%)</th>
                             <td>
                                 <input type="number" name="<?php echo $this->option_key; ?>[digital_discount_pct]" value="<?php echo esc_attr($options['digital_discount_pct']); ?>" min="1" max="100" style="width: 100px; border-radius: 6px;"> %
-                                <p class="description">Applied when customer selects bKash/Nagad/Rocket (manual or automatic) instead of Cash on Delivery.</p>
+                                <p class="description">Applied when customer selects bKash/Nagad/Rocket (manual or online) instead of Cash on Delivery.</p>
                             </td>
                         </tr>
 
@@ -134,7 +134,7 @@ class FlagShip_Engine_Plugin {
                             <th scope="row" style="font-weight: 600;">Digital Gateway Keywords</th>
                             <td>
                                 <input type="text" name="<?php echo $this->option_key; ?>[digital_keywords]" value="<?php echo esc_attr($options['digital_keywords']); ?>" class="large-text" style="border-radius: 6px;">
-                                <p class="description">Comma-separated gateway keywords that receive the bonus. (e.g. <code>bkash, nagad, rocket, upay, card, personal, send_money</code>).</p>
+                                <p class="description">Comma-separated keywords for digital payment (e.g. <code>bkash, nagad, rocket, upay, card, personal, send_money</code>).</p>
                             </td>
                         </tr>
                     </table>
@@ -167,13 +167,37 @@ class FlagShip_Engine_Plugin {
         $cart_subtotal = $cart->get_subtotal();
         if ($cart_subtotal <= 0) return;
 
-        // 1. Get Customer Email (Logged in or from Checkout billing email)
+        // 1. Get Customer Email (Handles Logged-in, Standard POST, and WooCommerce AJAX post_data)
         $user_email = '';
+        $chosen_payment_method = '';
+
         if (is_user_logged_in()) {
             $current_user = wp_get_current_user();
             $user_email = strtolower(trim($current_user->user_email));
-        } elseif (!empty($_POST['billing_email'])) {
+        }
+
+        // Check direct POST
+        if (empty($user_email) && !empty($_POST['billing_email'])) {
             $user_email = strtolower(trim(sanitize_email($_POST['billing_email'])));
+        }
+
+        if (!empty($_POST['payment_method'])) {
+            $chosen_payment_method = sanitize_text_field($_POST['payment_method']);
+        }
+
+        // CRITICAL FOR AJAX: Parse WooCommerce checkout serialize string ($_POST['post_data'])
+        if (!empty($_POST['post_data'])) {
+            parse_str($_POST['post_data'], $post_data_array);
+            if (empty($user_email) && !empty($post_data_array['billing_email'])) {
+                $user_email = strtolower(trim(sanitize_email($post_data_array['billing_email'])));
+            }
+            if (empty($chosen_payment_method) && !empty($post_data_array['payment_method'])) {
+                $chosen_payment_method = sanitize_text_field($post_data_array['payment_method']);
+            }
+        }
+
+        if (empty($chosen_payment_method) && WC()->session) {
+            $chosen_payment_method = WC()->session->get('chosen_payment_method');
         }
 
         // 2. Check DIU Student Email Condition
@@ -184,12 +208,12 @@ class FlagShip_Engine_Plugin {
             }
         }
 
-        // Apply DIU Student 25% Discount
+        // Apply DIU Student 25% Discount immediately on typing
         if ($is_diu_student) {
             $diu_pct = !empty($options['diu_discount_pct']) ? intval($options['diu_discount_pct']) : 25;
             $diu_discount_amount = round(($cart_subtotal * $diu_pct) / 100);
             
-            // Negative fee = Discount line item in WooCommerce
+            // Negative fee = Automatic discount in WooCommerce order summary
             $cart->add_fee(
                 sprintf(__('🎓 DIU Student Privilege Discount (-%d%%)', 'flagship-engine'), $diu_pct),
                 -$diu_discount_amount,
@@ -198,12 +222,6 @@ class FlagShip_Engine_Plugin {
         }
 
         // 3. Check Payment Gateway (Manual bKash/Nagad vs Cash on Delivery)
-        $chosen_payment_method = WC()->session ? WC()->session->get('chosen_payment_method') : '';
-        if (empty($chosen_payment_method) && !empty($_POST['payment_method'])) {
-            $chosen_payment_method = sanitize_text_field($_POST['payment_method']);
-        }
-
-        // Check against active gateway title as well (for manual gateways)
         $gateway_title = '';
         $available_gateways = WC()->payment_gateways ? WC()->payment_gateways->get_available_payment_gateways() : array();
         if (!empty($chosen_payment_method) && isset($available_gateways[$chosen_payment_method])) {
@@ -257,30 +275,41 @@ class FlagShip_Engine_Plugin {
             </div>';
         } else {
             echo '<div class="woocommerce-info" style="background:#f0f9ff; border-color:#0284c7; color:#0369a1; border-radius:8px; padding:12px 16px; margin-bottom:20px;">
-                💡 <strong>Exclusive Perks:</strong> DIU students (@diu.edu.bd) automatically get 25% OFF. Also, select <strong>bKash or Nagad</strong> (manual/online) to save an extra 10%!
+                💡 <strong>DIU Student Privilege:</strong> Type your <strong>@diu.edu.bd</strong> email in Billing Details to instantly get 25% OFF! Also pay via <strong>bKash/Nagad</strong> for an extra 10%!
             </div>';
         }
     }
 
     /**
-     * Real-time JavaScript: Instantly recalculates WooCommerce fees when user switches gateways or types email
+     * Real-time JavaScript: Instantly recalculates WooCommerce fees as user types email or switches payment
      */
     public function checkout_ajax_refresh_script() {
         if (!is_checkout()) return;
         ?>
         <script type="text/javascript">
             jQuery(function($){
-                // Instant update when payment radio button changes (e.g. COD -> bKash)
-                $(document.body).on('change', 'input[name="payment_method"]', function(){
+                var emailTimer = null;
+
+                // 1. Instant update when customer types in billing email (500ms debounce)
+                $(document.body).on('input keyup paste', '#billing_email', function(){
+                    clearTimeout(emailTimer);
+                    var emailVal = $(this).val();
+                    
+                    if (emailVal && emailVal.indexOf('@') !== -1) {
+                        emailTimer = setTimeout(function(){
+                            $('body').trigger('update_checkout');
+                        }, 500); // Trigger AJAX recalculation after 500ms of typing
+                    }
+                });
+
+                // 2. Trigger immediately when user clicks outside the email field (blur)
+                $(document.body).on('blur change', '#billing_email', function(){
                     $('body').trigger('update_checkout');
                 });
-                
-                // Instant update when billing email is filled
-                $(document.body).on('blur change', '#billing_email', function(){
-                    var email = $(this).val();
-                    if(email && email.indexOf('@') !== -1){
-                        $('body').trigger('update_checkout');
-                    }
+
+                // 3. Instant update when payment radio button changes (e.g. COD -> bKash)
+                $(document.body).on('change', 'input[name="payment_method"]', function(){
+                    $('body').trigger('update_checkout');
                 });
             });
         </script>
