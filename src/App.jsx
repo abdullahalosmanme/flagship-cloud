@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Header from "./components/Header";
 import CampaignsView from "./views/CampaignsView";
 import ApiTesterView from "./views/ApiTesterView";
@@ -13,30 +13,80 @@ import {
   GraduationCap
 } from "lucide-react";
 
+const initialRules = [
+  {
+    id: "rule-diu",
+    name: "DIU Student Privilege Offer",
+    category: "Targeting",
+    attribute: "email",
+    operator: "ends_with",
+    value: "@diu.edu.bd",
+    discountPct: 25,
+    perk: "25% OFF + Free DSC Campus Delivery",
+    enabled: true,
+  },
+  {
+    id: "rule-digital",
+    name: "Digital Gateway Cashback (bKash/Nagad)",
+    category: "Payment",
+    attribute: "gateway",
+    operator: "contains",
+    value: "bkash,nagad,rocket,card",
+    discountPct: 10,
+    perk: "10% Instant Digital Gateway Bonus",
+    enabled: true,
+  },
+  {
+    id: "rule-campus",
+    name: "DSC Ashulia Smart Campus Express",
+    category: "Location",
+    attribute: "campus",
+    operator: "equals",
+    value: "Daffodil Smart City (DSC)",
+    discountPct: 0,
+    perk: "Zero Delivery Fee inside DSC Campus",
+    enabled: true,
+  },
+  {
+    id: "rule-cart",
+    name: "Semester Final Big Feast Perk",
+    category: "Volume",
+    attribute: "cart_total",
+    operator: "greater_than_or_equal",
+    value: "1000",
+    discountPct: 15,
+    perk: "Extra 15% OFF + Free 1L Shahi Borhani",
+    enabled: true,
+  },
+  {
+    id: "rule-night",
+    name: "Late-Night Hostel Study Fuel",
+    category: "Timing",
+    attribute: "time",
+    operator: "greater_than_or_equal",
+    value: "22",
+    discountPct: 5,
+    perk: "Complimentary Clay-cup Malai Cha & Shingara",
+    enabled: false,
+  }
+];
+
 export default function App() {
   const [activeTab, setActiveTab] = useState("CAMPAIGNS");
-
-  // Core Flag States
   const [masterKillSwitch, setMasterKillSwitch] = useState(true);
-  const [diuOffer, setDiuOffer] = useState({
-    enabled: true,
-    discountPct: 25,
-    freeDelivery: true,
+  const [rolloutPct, setRolloutPct] = useState(25);
+
+  const [rules, setRules] = useState(() => {
+    const saved = localStorage.getItem("flagship_custom_rules");
+    return saved ? JSON.parse(saved) : initialRules;
   });
-  const [digitalOffer, setDigitalOffer] = useState({
-    enabled: true,
-    discountPct: 10,
-    gateways: ["bkash", "nagad", "rocket", "cards"],
-  });
-  const [cartOffer, setCartOffer] = useState({
-    enabled: true,
-    minAmount: 500,
-    reward: "Free Borhani",
-  });
-  const [rolloutPct, setRolloutPct] = useState(20);
+
+  useEffect(() => {
+    localStorage.setItem("flagship_custom_rules", JSON.stringify(rules));
+  }, [rules]);
 
   const tabs = [
-    { id: "CAMPAIGNS", label: "Campaigns & Offers", icon: Sliders, badge: "Active" },
+    { id: "CAMPAIGNS", label: "Rules & Campaigns", icon: Sliders, badge: `${rules.filter(r => r.enabled).length} Active` },
     { id: "API_TESTER", label: "Live REST API Tester", icon: Terminal, badge: "Simulate" },
     { id: "WORDPRESS", label: "WordPress Integration", icon: Layers, badge: "Plugin .ZIP" },
     { id: "SPECS", label: "Architecture & Design Patterns", icon: Cpu, badge: "Course SAD" },
@@ -88,12 +138,8 @@ export default function App() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {activeTab === "CAMPAIGNS" && (
           <CampaignsView
-            diuOffer={diuOffer}
-            setDiuOffer={setDiuOffer}
-            digitalOffer={digitalOffer}
-            setDigitalOffer={setDigitalOffer}
-            cartOffer={cartOffer}
-            setCartOffer={setCartOffer}
+            rules={rules}
+            setRules={setRules}
             rolloutPct={rolloutPct}
             setRolloutPct={setRolloutPct}
             masterKillSwitch={masterKillSwitch}
@@ -103,9 +149,7 @@ export default function App() {
 
         {activeTab === "API_TESTER" && (
           <ApiTesterView
-            diuOffer={diuOffer}
-            digitalOffer={digitalOffer}
-            cartOffer={cartOffer}
+            rules={rules}
             masterKillSwitch={masterKillSwitch}
           />
         )}

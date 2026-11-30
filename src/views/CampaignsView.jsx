@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { 
   GraduationCap, 
   CreditCard, 
@@ -7,22 +7,95 @@ import {
   CheckCircle2, 
   Sparkles, 
   ShoppingBag,
+  Plus,
+  Trash2,
+  MapPin,
+  Moon,
   Clock,
-  ShieldCheck
+  Filter,
+  X,
+  Tag
 } from "lucide-react";
 
 export default function CampaignsView({ 
-  diuOffer, 
-  setDiuOffer, 
-  digitalOffer, 
-  setDigitalOffer, 
-  cartOffer, 
-  setCartOffer, 
+  rules, 
+  setRules, 
   rolloutPct, 
   setRolloutPct, 
   masterKillSwitch, 
   setMasterKillSwitch 
 }) {
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [newRule, setNewRule] = useState({
+    name: "",
+    category: "Custom Rule",
+    attribute: "email",
+    operator: "ends_with",
+    value: "@diu.edu.bd",
+    discountPct: 20,
+    freeDelivery: false,
+    perk: "Special Custom Perk",
+    enabled: true,
+  });
+
+  const handleToggleRule = (id) => {
+    setRules((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r))
+    );
+  };
+
+  const handleUpdateDiscount = (id, val) => {
+    setRules((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, discountPct: val } : r))
+    );
+  };
+
+  const handleDeleteRule = (id) => {
+    setRules((prev) => prev.filter((r) => r.id !== id));
+  };
+
+  const handleCreateRule = (e) => {
+    e.preventDefault();
+    if (!newRule.name.trim()) return;
+    
+    const created = {
+      ...newRule,
+      id: `rule-${Date.now()}`,
+      isCustom: true,
+    };
+    setRules([created, ...rules]);
+    setIsModalOpen(false);
+    setNewRule({
+      name: "",
+      category: "Custom Rule",
+      attribute: "email",
+      operator: "ends_with",
+      value: "",
+      discountPct: 15,
+      freeDelivery: false,
+      perk: "Custom Offer",
+      enabled: true,
+    });
+  };
+
+  // Icon selector based on attribute
+  const getRuleIcon = (attr) => {
+    switch (attr) {
+      case "email":
+        return <GraduationCap className="w-5 h-5 text-emerald-600" />;
+      case "gateway":
+        return <CreditCard className="w-5 h-5 text-sky-600" />;
+      case "campus":
+        return <MapPin className="w-5 h-5 text-indigo-600" />;
+      case "time":
+        return <Moon className="w-5 h-5 text-purple-600" />;
+      case "cart_total":
+        return <ShoppingBag className="w-5 h-5 text-amber-600" />;
+      default:
+        return <Tag className="w-5 h-5 text-slate-600" />;
+    }
+  };
+
   return (
     <div className="space-y-6">
       
@@ -41,7 +114,7 @@ export default function CampaignsView({
           <div>
             <div className="flex items-center space-x-2">
               <h3 className="font-extrabold text-sm sm:text-base">
-                {masterKillSwitch ? "FlagShip Engine: ONLINE & STREAMING" : "FlagShip Engine: KILL SWITCH ACTIVATED"}
+                {masterKillSwitch ? "FlagShip Engine: ONLINE & STREAMING" : "FlagShip Engine: KILL SWITCH ACTIVE"}
               </h3>
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
                 masterKillSwitch ? "bg-emerald-200 text-emerald-900" : "bg-rose-200 text-rose-900"
@@ -51,255 +124,248 @@ export default function CampaignsView({
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
               {masterKillSwitch
-                ? "Rules are evaluated in real-time. Connected WordPress and client stores receive instant updates."
-                : "All dynamic discounts & perks across connected WordPress stores are instantly blocked."}
+                ? "Live targeting rules are evaluated in real-time. Connected WordPress stores receive instantaneous updates."
+                : "Emergency Halt: All discounts, student perks, and dynamic rules are temporarily disabled across all platforms."}
             </p>
           </div>
         </div>
 
-        <button
-          onClick={() => setMasterKillSwitch(!masterKillSwitch)}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-xs self-start sm:self-auto ${
-            masterKillSwitch
-              ? "bg-white text-rose-700 hover:bg-rose-100 border border-rose-300"
-              : "bg-emerald-600 text-white hover:bg-emerald-700 shadow-md shadow-emerald-600/20"
-          }`}
-        >
-          {masterKillSwitch ? "Press to Kill (Emergency Halt)" : "Resume All Campaigns"}
-        </button>
+        <div className="flex items-center space-x-2">
+          <button
+            onClick={() => setIsModalOpen(true)}
+            className="flex items-center space-x-1.5 px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all active:scale-95"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Custom Rule</span>
+          </button>
+
+          <button
+            onClick={() => setMasterKillSwitch(!masterKillSwitch)}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-xs ${
+              masterKillSwitch
+                ? "bg-white text-rose-700 hover:bg-rose-50 border border-rose-300"
+                : "bg-emerald-600 text-white hover:bg-emerald-700 shadow-md shadow-emerald-600/20"
+            }`}
+          >
+            {masterKillSwitch ? "Emergency Kill" : "Resume"}
+          </button>
+        </div>
       </div>
 
-      {/* Main Campaign Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        
-        {/* CARD 1: DIU Student Privilege Campaign */}
-        <div className="bg-white p-6 rounded-2xl border border-sky-100 shadow-xs hover:border-sky-300 transition-all space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2.5">
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                <GraduationCap className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-bold text-sm text-slate-900">DIU Student Privilege Offer</h3>
-                <p className="text-[11px] text-slate-400">Target: @diu.edu.bd &amp; @daffodilvarsity.edu.bd</p>
-              </div>
-            </div>
-
-            {/* Toggle Switch */}
-            <button
-              onClick={() => setDiuOffer({ ...diuOffer, enabled: !diuOffer.enabled })}
-              className={`relative inline-flex h-6 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
-                diuOffer.enabled && masterKillSwitch ? "bg-emerald-500" : "bg-slate-300"
+      {/* Rules Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        {rules.map((rule) => {
+          const isActive = rule.enabled && masterKillSwitch;
+          return (
+            <div
+              key={rule.id}
+              className={`bg-white p-5 rounded-2xl border shadow-xs hover:border-sky-300 transition-all flex flex-col justify-between space-y-4 ${
+                isActive ? "border-sky-100" : "border-slate-200 bg-slate-50/60 opacity-80"
               }`}
             >
-              <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                  diuOffer.enabled && masterKillSwitch ? "translate-x-6" : "translate-x-0"
-                }`}
-              />
-            </button>
-          </div>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <div className="p-2 bg-slate-50 rounded-xl border border-slate-100">
+                      {getRuleIcon(rule.attribute)}
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-bold">
+                        {rule.category}
+                      </span>
+                    </div>
+                  </div>
 
-          <div className="space-y-3 pt-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-600">Student Discount Rate:</span>
-              <span className="font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
-                {diuOffer.discountPct}% OFF
-              </span>
-            </div>
-            
-            <input
-              type="range"
-              min="5"
-              max="50"
-              step="5"
-              value={diuOffer.discountPct}
-              onChange={(e) => setDiuOffer({ ...diuOffer, discountPct: Number(e.target.value) })}
-              className="w-full accent-emerald-600 cursor-pointer"
-            />
-            
-            <div className="flex justify-between text-[10px] text-slate-400 font-mono">
-              <span>5%</span>
-              <span>25% (Standard)</span>
-              <span>50%</span>
-            </div>
-          </div>
+                  <div className="flex items-center space-x-2">
+                    {/* Delete for custom rules */}
+                    {rule.isCustom && (
+                      <button
+                        onClick={() => handleDeleteRule(rule.id)}
+                        className="p-1 text-slate-400 hover:text-rose-600 rounded-lg transition-colors"
+                        title="Delete Rule"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
 
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>Free Campus Delivery:</span>
-            <span className="font-bold text-slate-800">
-              {diuOffer.freeDelivery ? "Included (DSC Campus)" : "Standard Fee"}
-            </span>
-          </div>
-        </div>
+                    {/* Toggle Button */}
+                    <button
+                      onClick={() => handleToggleRule(rule.id)}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                        isActive ? "bg-emerald-500" : "bg-slate-300"
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                          isActive ? "translate-x-5" : "translate-x-0"
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
 
-        {/* CARD 2: Digital Payment Gateway Bonus */}
-        <div className="bg-white p-6 rounded-2xl border border-sky-100 shadow-xs hover:border-sky-300 transition-all space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2.5">
-              <div className="w-9 h-9 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center">
-                <CreditCard className="w-5 h-5" />
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900">{rule.name}</h3>
+                  <div className="flex items-center space-x-1.5 mt-1 text-[11px] font-mono text-slate-500">
+                    <span className="text-slate-400">{rule.attribute}</span>
+                    <span className="font-bold text-sky-700 bg-sky-50 px-1 rounded">{rule.operator}</span>
+                    <span className="font-semibold text-slate-700">"{rule.value}"</span>
+                  </div>
+                </div>
+
+                {/* Discount Slider */}
+                {rule.discountPct !== undefined && (
+                  <div className="space-y-2 pt-1">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-slate-500 font-medium">Applied Benefit:</span>
+                      <span className="font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded">
+                        {rule.discountPct}% OFF
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="5"
+                      max="50"
+                      step="5"
+                      value={rule.discountPct}
+                      onChange={(e) => handleUpdateDiscount(rule.id, Number(e.target.value))}
+                      className="w-full accent-sky-600 cursor-pointer"
+                    />
+                  </div>
+                )}
               </div>
-              <div>
-                <h3 className="font-bold text-sm text-slate-900">Digital Gateway Cashback (bKash / Nagad)</h3>
-                <p className="text-[11px] text-slate-400">Target: bKash, Nagad, Rocket, Cards vs COD</p>
-              </div>
-            </div>
 
-            <button
-              onClick={() => setDigitalOffer({ ...digitalOffer, enabled: !digitalOffer.enabled })}
-              className={`relative inline-flex h-6 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
-                digitalOffer.enabled && masterKillSwitch ? "bg-sky-600" : "bg-slate-300"
-              }`}
-            >
-              <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                  digitalOffer.enabled && masterKillSwitch ? "translate-x-6" : "translate-x-0"
-                }`}
-              />
-            </button>
-          </div>
-
-          <div className="space-y-3 pt-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-600">Digital Gateway Bonus:</span>
-              <span className="font-extrabold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md">
-                {digitalOffer.discountPct}% Extra OFF
-              </span>
-            </div>
-            
-            <input
-              type="range"
-              min="5"
-              max="20"
-              step="1"
-              value={digitalOffer.discountPct}
-              onChange={(e) => setDigitalOffer({ ...digitalOffer, discountPct: Number(e.target.value) })}
-              className="w-full accent-sky-600 cursor-pointer"
-            />
-            
-            <div className="flex justify-between text-[10px] text-slate-400 font-mono">
-              <span>5%</span>
-              <span>10% (Recommended)</span>
-              <span>20%</span>
-            </div>
-          </div>
-
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>Manual COD Payment:</span>
-            <span className="font-bold text-slate-800">0% (Standard Rate)</span>
-          </div>
-        </div>
-
-        {/* CARD 3: Cart Minimum Order Threshold */}
-        <div className="bg-white p-6 rounded-2xl border border-sky-100 shadow-xs hover:border-sky-300 transition-all space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2.5">
-              <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
-                <ShoppingBag className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-bold text-sm text-slate-900">Cart Spend Threshold Perk</h3>
-                <p className="text-[11px] text-slate-400">Triggered on minimum order value</p>
+              {/* Card Footer Perk */}
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                <span className="font-medium text-slate-600 truncate max-w-[200px]">
+                  🎁 {rule.perk}
+                </span>
+                <span className={`font-bold ${isActive ? "text-emerald-600" : "text-slate-400"}`}>
+                  {isActive ? "Active" : "Off"}
+                </span>
               </div>
             </div>
-
-            <button
-              onClick={() => setCartOffer({ ...cartOffer, enabled: !cartOffer.enabled })}
-              className={`relative inline-flex h-6 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
-                cartOffer.enabled && masterKillSwitch ? "bg-amber-500" : "bg-slate-300"
-              }`}
-            >
-              <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                  cartOffer.enabled && masterKillSwitch ? "translate-x-6" : "translate-x-0"
-                }`}
-              />
-            </button>
-          </div>
-
-          <div className="space-y-3 pt-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-600">Minimum Cart Total:</span>
-              <span className="font-extrabold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md">
-                ৳{cartOffer.minAmount} BDT
-              </span>
-            </div>
-
-            <input
-              type="range"
-              min="300"
-              max="2000"
-              step="100"
-              value={cartOffer.minAmount}
-              onChange={(e) => setCartOffer({ ...cartOffer, minAmount: Number(e.target.value) })}
-              className="w-full accent-amber-500 cursor-pointer"
-            />
-
-            <div className="flex justify-between text-[10px] text-slate-400 font-mono">
-              <span>৳300</span>
-              <span>৳500</span>
-              <span>৳2000</span>
-            </div>
-          </div>
-
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>Perk Reward:</span>
-            <span className="font-bold text-slate-800">Complimentary Chilled Shahi Borhani 🎁</span>
-          </div>
-        </div>
-
-        {/* CARD 4: Sticky Gradual Rollout (FR3 / QA4) */}
-        <div className="bg-white p-6 rounded-2xl border border-sky-100 shadow-xs hover:border-sky-300 transition-all space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2.5">
-              <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
-                <Sliders className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-bold text-sm text-slate-900">Gradual Rollout (Murmur3 Hashing)</h3>
-                <p className="text-[11px] text-slate-400">Zero-churn sticky rollout across all users</p>
-              </div>
-            </div>
-
-            <span className="text-xs font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md">
-              {rolloutPct}% Cohort
-            </span>
-          </div>
-
-          <div className="space-y-3 pt-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-600">Rollout Threshold:</span>
-              <span className="font-extrabold text-indigo-700">{rolloutPct}% of active students</span>
-            </div>
-
-            <input
-              type="range"
-              min="0"
-              max="100"
-              step="5"
-              value={rolloutPct}
-              onChange={(e) => setRolloutPct(Number(e.target.value))}
-              className="w-full accent-indigo-600 cursor-pointer"
-            />
-
-            <div className="flex justify-between text-[10px] text-slate-400 font-mono">
-              <span>0% (Off)</span>
-              <span>50% (Half cohort)</span>
-              <span>100% (All students)</span>
-            </div>
-          </div>
-
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>QA4 Consistency:</span>
-            <span className="font-bold text-emerald-600 flex items-center">
-              <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-500" />
-              100% Non-churning
-            </span>
-          </div>
-        </div>
-
+          );
+        })}
       </div>
+
+      {/* MODAL: ADD CUSTOM RULE */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-sky-100 overflow-hidden">
+            
+            <div className="bg-gradient-to-r from-sky-600 to-blue-600 p-5 text-white flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">
+                  <Filter className="w-4 h-4 text-white" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base">Create Custom Targeting Rule</h3>
+                  <p className="text-xs text-sky-100">Set dynamic conditions for WordPress &amp; API clients</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="p-1 text-white/80 hover:text-white rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateRule} className="p-5 space-y-3.5 text-xs">
+              
+              <div className="space-y-1">
+                <label className="font-semibold text-slate-700">Rule Name / Campaign Title:</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. DSC Hostel Late Night Snack Offer"
+                  value={newRule.name}
+                  onChange={(e) => setNewRule({ ...newRule, name: e.target.value })}
+                  className="w-full text-xs px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:border-sky-500 font-medium"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-700">Target Field (Attribute):</label>
+                  <select
+                    value={newRule.attribute}
+                    onChange={(e) => setNewRule({ ...newRule, attribute: e.target.value })}
+                    className="w-full text-xs px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:border-sky-500"
+                  >
+                    <option value="email">Customer Email (e.g. @diu.edu.bd)</option>
+                    <option value="gateway">Payment Gateway (bKash, Nagad, Card)</option>
+                    <option value="campus">Campus Branch (DSC, Dhanmondi, Banani)</option>
+                    <option value="cart_total">Cart Total Minimum (৳ BDT)</option>
+                    <option value="time">Order Hour / Time (24h format)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-700">Condition Operator:</label>
+                  <select
+                    value={newRule.operator}
+                    onChange={(e) => setNewRule({ ...newRule, operator: e.target.value })}
+                    className="w-full text-xs px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:border-sky-500"
+                  >
+                    <option value="ends_with">ends_with (Email domain matching)</option>
+                    <option value="equals">equals (Exact match)</option>
+                    <option value="contains">contains (Substring match)</option>
+                    <option value="greater_than_or_equal">&gt;= (Greater than or equal)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-semibold text-slate-700">Target Value:</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. @diu.edu.bd, bkash, or 500"
+                  value={newRule.value}
+                  onChange={(e) => setNewRule({ ...newRule, value: e.target.value })}
+                  className="w-full text-xs px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:border-sky-500 font-mono"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-700">Discount Percentage (%):</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value={newRule.discountPct}
+                    onChange={(e) => setNewRule({ ...newRule, discountPct: Number(e.target.value) })}
+                    className="w-full text-xs px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:border-sky-500 font-bold"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-700">Perk / Reward Description:</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Free Campus Delivery"
+                    value={newRule.perk}
+                    onChange={(e) => setNewRule({ ...newRule, perk: e.target.value })}
+                    className="w-full text-xs px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:border-sky-500"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-md shadow-sky-600/20 transition-all mt-2"
+              >
+                Save &amp; Activate Rule
+              </button>
+            </form>
+
+          </div>
+        </div>
+      )}
 
     </div>
   );

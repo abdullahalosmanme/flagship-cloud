@@ -8,40 +8,69 @@ import {
   Code2, 
   Layers,
   GraduationCap,
-  CreditCard
+  CreditCard,
+  MapPin
 } from "lucide-react";
 
-export default function ApiTesterView({ diuOffer, digitalOffer, cartOffer, masterKillSwitch }) {
+export default function ApiTesterView({ rules, masterKillSwitch }) {
   const [email, setEmail] = useState("osman@diu.edu.bd");
   const [paymentMethod, setPaymentMethod] = useState("bkash");
+  const [campus, setCampus] = useState("Daffodil Smart City (DSC)");
   const [cartTotal, setCartTotal] = useState(850);
   const [response, setResponse] = useState(null);
-  const [latency, setLatency] = useState(18);
+  const [latency, setLatency] = useState(16);
 
   const handleTestApi = () => {
     const startTime = performance.now();
     const cleanEmail = (email || "").trim().toLowerCase();
-    
-    // Check DIU Student condition
-    const isDiu =
-      cleanEmail.endsWith("@diu.edu.bd") ||
-      cleanEmail.endsWith("@daffodilvarsity.edu.bd");
 
-    // Check Digital Gateway condition
-    const isDigital = ["bkash", "nagad", "rocket", "card", "sslcommerz"].includes(paymentMethod.toLowerCase());
+    const matchedRules = [];
+    let totalDiscountPct = 0;
+    const perksAwarded = [];
 
-    // Calculate
-    let appliedDiuPct = 0;
-    if (masterKillSwitch && diuOffer.enabled && isDiu) {
-      appliedDiuPct = diuOffer.discountPct;
+    if (masterKillSwitch) {
+      rules.filter(r => r.enabled).forEach(rule => {
+        let match = false;
+
+        if (rule.attribute === "email") {
+          if (rule.operator === "ends_with") {
+            match = cleanEmail.endsWith(rule.value.toLowerCase());
+          } else if (rule.operator === "equals") {
+            match = cleanEmail === rule.value.toLowerCase();
+          } else if (rule.operator === "contains") {
+            match = cleanEmail.includes(rule.value.toLowerCase());
+          }
+        } else if (rule.attribute === "gateway") {
+          const gateways = rule.value.toLowerCase().split(",").map(g => g.trim());
+          match = gateways.includes(paymentMethod.toLowerCase());
+        } else if (rule.attribute === "campus") {
+          match = campus.toLowerCase().includes(rule.value.toLowerCase());
+        } else if (rule.attribute === "cart_total") {
+          match = cartTotal >= Number(rule.value);
+        } else if (rule.attribute === "time") {
+          // Assume current evening hour 22
+          match = 22 >= Number(rule.value);
+        }
+
+        if (match) {
+          matchedRules.push({
+            ruleId: rule.id,
+            name: rule.name,
+            attribute: rule.attribute,
+            discountGranted: rule.discountPct || 0,
+            perk: rule.perk
+          });
+
+          if (rule.discountPct) {
+            totalDiscountPct += rule.discountPct;
+          }
+          if (rule.perk) {
+            perksAwarded.push(rule.perk);
+          }
+        }
+      });
     }
 
-    let appliedDigitalPct = 0;
-    if (masterKillSwitch && digitalOffer.enabled && isDigital) {
-      appliedDigitalPct = digitalOffer.discountPct;
-    }
-
-    const totalDiscountPct = appliedDiuPct + appliedDigitalPct;
     const discountAmount = Math.round((cartTotal * totalDiscountPct) / 100);
     const finalAmount = Math.max(0, cartTotal - discountAmount);
 
@@ -59,27 +88,15 @@ export default function ApiTesterView({ diuOffer, digitalOffer, cartOffer, maste
       },
       clientContext: {
         email: cleanEmail,
-        isDiuStudent: isDiu,
         paymentGateway: paymentMethod,
-        isDigitalGateway: isDigital,
+        campus: campus,
         cartSubtotal: cartTotal,
       },
       flagDecisions: {
         masterKillSwitchActive: masterKillSwitch,
-        diuStudentDiscount: {
-          active: appliedDiuPct > 0,
-          discountPercentage: appliedDiuPct,
-          perk: appliedDiuPct > 0 ? "DSC Campus Free Shuttle & Delivery" : "Standard",
-        },
-        digitalPaymentBonus: {
-          active: appliedDigitalPct > 0,
-          bonusPercentage: appliedDigitalPct,
-          gateway: paymentMethod.toUpperCase(),
-        },
-        cartThresholdBonus: {
-          eligible: masterKillSwitch && cartOffer.enabled && cartTotal >= cartOffer.minAmount,
-          reward: cartTotal >= cartOffer.minAmount ? "Free Shahi Borhani" : "None",
-        },
+        matchedRulesCount: matchedRules.length,
+        matchedRulesList: matchedRules,
+        perksUnlocked: perksAwarded,
         pricingSummary: {
           subtotal: cartTotal,
           totalDiscountPct: totalDiscountPct,
@@ -93,12 +110,14 @@ export default function ApiTesterView({ diuOffer, digitalOffer, cartOffer, maste
   const setPresetDiu = () => {
     setEmail("osman@diu.edu.bd");
     setPaymentMethod("bkash");
+    setCampus("Daffodil Smart City (DSC)");
     setCartTotal(850);
   };
 
   const setPresetGuest = () => {
     setEmail("guest.customer@gmail.com");
     setPaymentMethod("cash_on_delivery");
+    setCampus("Dhanmondi Campus");
     setCartTotal(420);
   };
 
@@ -112,7 +131,7 @@ export default function ApiTesterView({ diuOffer, digitalOffer, cartOffer, maste
             Interactive REST API Live Simulator
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Test the live JSON responses that your WordPress WooCommerce plugin and client apps receive in real-time.
+            Test custom &amp; preset rules live. Connected WordPress stores receive this exact JSON format in &lt; 50 µs.
           </p>
         </div>
 
@@ -139,7 +158,7 @@ export default function ApiTesterView({ diuOffer, digitalOffer, cartOffer, maste
         {/* Left Form (5 cols) */}
         <div className="lg:col-span-5 bg-white p-5 rounded-2xl border border-sky-100 shadow-xs space-y-4">
           <h3 className="font-bold text-xs uppercase tracking-wider text-slate-400">
-            REST Request Parameters
+            Client Request Simulator
           </h3>
 
           <div className="space-y-3 text-xs">
@@ -153,9 +172,6 @@ export default function ApiTesterView({ diuOffer, digitalOffer, cartOffer, maste
                 placeholder="e.g. student@diu.edu.bd"
                 className="w-full text-xs px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono focus:outline-hidden focus:border-sky-500"
               />
-              <p className="text-[10px] text-slate-400">
-                Rule: Emails ending with <strong className="text-slate-600">@diu.edu.bd</strong> qualify for 25% discount.
-              </p>
             </div>
 
             <div className="space-y-1">
@@ -174,6 +190,19 @@ export default function ApiTesterView({ diuOffer, digitalOffer, cartOffer, maste
             </div>
 
             <div className="space-y-1">
+              <label className="font-semibold text-slate-700">Campus Branch:</label>
+              <select
+                value={campus}
+                onChange={(e) => setCampus(e.target.value)}
+                className="w-full text-xs px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:border-sky-500 font-medium"
+              >
+                <option value="Daffodil Smart City (DSC)">Daffodil Smart City (DSC - Ashulia)</option>
+                <option value="Dhanmondi Campus">Dhanmondi Campus (Sobhanbag)</option>
+                <option value="Banani Campus">Banani Campus</option>
+              </select>
+            </div>
+
+            <div className="space-y-1">
               <label className="font-semibold text-slate-700">Cart Total (BDT ৳):</label>
               <input
                 type="number"
@@ -187,10 +216,10 @@ export default function ApiTesterView({ diuOffer, digitalOffer, cartOffer, maste
 
             <button
               onClick={handleTestApi}
-              className="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-md shadow-sky-600/20 transition-all flex items-center justify-center space-x-2 mt-2"
+              className="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-md shadow-sky-600/20 transition-all flex items-center justify-center space-x-2 mt-2 active:scale-98"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>Send Request to FlagShip API</span>
+              <span>Evaluate Live Against Active Rules</span>
             </button>
 
           </div>
@@ -202,7 +231,7 @@ export default function ApiTesterView({ diuOffer, digitalOffer, cartOffer, maste
             <div className="flex items-center justify-between pb-3 border-b border-slate-800 text-slate-400 text-[11px]">
               <span className="flex items-center text-sky-400 font-bold">
                 <Code2 className="w-4 h-4 mr-1.5" />
-                Live JSON Response (200 OK)
+                Live JSON Evaluation Response (200 OK)
               </span>
               <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-mono text-[10px] border border-emerald-500/30">
                 Latency: {latency} µs (&lt; 50 µs QA1)
@@ -217,7 +246,7 @@ export default function ApiTesterView({ diuOffer, digitalOffer, cartOffer, maste
               ) : (
                 <div className="py-16 text-center text-slate-500 space-y-2">
                   <Terminal className="w-8 h-8 mx-auto stroke-1 text-slate-600" />
-                  <p>Click "Send Request to FlagShip API" to inspect live response.</p>
+                  <p>Click "Evaluate Live Against Active Rules" to test.</p>
                 </div>
               )}
             </div>
@@ -225,7 +254,7 @@ export default function ApiTesterView({ diuOffer, digitalOffer, cartOffer, maste
 
           <div className="pt-3 border-t border-slate-800 text-[10px] text-slate-500 flex items-center justify-between">
             <span>GET /api/v1/flags/evaluate</span>
-            <span className="text-emerald-400">Zero DB Overhead (In-Memory Engine)</span>
+            <span className="text-emerald-400">Active Rules: {rules.filter(r => r.enabled).length} Evaluated</span>
           </div>
         </div>
 
