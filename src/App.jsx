@@ -1,95 +1,84 @@
 import React, { useState, useEffect } from "react";
 import Header from "./components/Header";
-import CampaignsView from "./views/CampaignsView";
+import PosTerminalView from "./views/PosTerminalView";
+import HqManagerView from "./views/HqManagerView";
 import ApiTesterView from "./views/ApiTesterView";
-import WordPressView from "./views/WordPressView";
 import SpecsView from "./views/SpecsView";
 import { 
+  Store, 
   Sliders, 
   Terminal, 
-  Layers, 
   Cpu, 
-  Download,
-  GraduationCap
+  ShoppingBag,
+  Zap
 } from "lucide-react";
 
 const initialRules = [
   {
     id: "rule-diu",
-    name: "DIU Student Privilege Offer",
-    category: "Targeting",
+    name: "DIU Student & Faculty Privilege (25% OFF)",
+    category: "Campus Loyalty",
     attribute: "email",
     operator: "ends_with",
     value: "@diu.edu.bd",
     discountPct: 25,
-    perk: "25% OFF + Free DSC Campus Delivery",
+    perk: "25% OFF Bill + Campus Free Delivery",
     enabled: true,
   },
   {
     id: "rule-digital",
-    name: "Digital Gateway Cashback (bKash/Nagad)",
-    category: "Payment",
+    name: "bKash / Nagad POS Terminal Cashback (10%)",
+    category: "Payment Gateway",
     attribute: "gateway",
     operator: "contains",
     value: "bkash,nagad,rocket,card",
     discountPct: 10,
-    perk: "10% Instant Digital Gateway Bonus",
-    enabled: true,
-  },
-  {
-    id: "rule-campus",
-    name: "DSC Ashulia Smart Campus Express",
-    category: "Location",
-    attribute: "campus",
-    operator: "equals",
-    value: "Daffodil Smart City (DSC)",
-    discountPct: 0,
-    perk: "Zero Delivery Fee inside DSC Campus",
+    perk: "10% Instant Digital Rebate on POS",
     enabled: true,
   },
   {
     id: "rule-cart",
-    name: "Semester Final Big Feast Perk",
-    category: "Volume",
+    name: "Mega Basket Threshold Reward (৳1,000+)",
+    category: "Basket Volume",
     attribute: "cart_total",
     operator: "greater_than_or_equal",
     value: "1000",
-    discountPct: 15,
-    perk: "Extra 15% OFF + Free 1L Shahi Borhani",
+    discountPct: 10,
+    perk: "৳100 Instant Discount + Free 1L Borhani",
     enabled: true,
   },
   {
     id: "rule-night",
-    name: "Late-Night Hostel Study Fuel",
+    name: "Late-Night Exam Study Fuel (After 9 PM)",
     category: "Timing",
     attribute: "time",
     operator: "greater_than_or_equal",
-    value: "22",
+    value: "21",
     discountPct: 5,
-    perk: "Complimentary Clay-cup Malai Cha & Shingara",
+    perk: "Free Malai Cha & Hot Shingara Voucher",
     enabled: false,
   }
 ];
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState("CAMPAIGNS");
+  const [activeTab, setActiveTab] = useState("POS_REGISTER");
   const [masterKillSwitch, setMasterKillSwitch] = useState(true);
   const [rolloutPct, setRolloutPct] = useState(25);
 
   const [rules, setRules] = useState(() => {
-    const saved = localStorage.getItem("flagship_custom_rules");
+    const saved = localStorage.getItem("flagship_pos_rules");
     return saved ? JSON.parse(saved) : initialRules;
   });
 
   useEffect(() => {
-    localStorage.setItem("flagship_custom_rules", JSON.stringify(rules));
+    localStorage.setItem("flagship_pos_rules", JSON.stringify(rules));
   }, [rules]);
 
   const tabs = [
-    { id: "CAMPAIGNS", label: "Rules & Campaigns", icon: Sliders, badge: `${rules.filter(r => r.enabled).length} Active` },
-    { id: "API_TESTER", label: "Live REST API Tester", icon: Terminal, badge: "Simulate" },
-    { id: "WORDPRESS", label: "WordPress Integration", icon: Layers, badge: "Plugin .ZIP" },
-    { id: "SPECS", label: "Architecture & Design Patterns", icon: Cpu, badge: "Course SAD" },
+    { id: "POS_REGISTER", label: "🛒 POS Cash Register", icon: Store, badge: "Live Terminal" },
+    { id: "HQ_RULES", label: "🎛️ HQ Rule Manager", icon: Sliders, badge: `${rules.filter(r => r.enabled).length} Active` },
+    { id: "API_TESTER", label: "⚡ REST API Simulator", icon: Terminal, badge: "p99 < 50µs" },
+    { id: "SPECS", label: "🎓 Course Architecture (SAD)", icon: Cpu, badge: "Patterns & CAP" },
   ];
 
   return (
@@ -136,8 +125,15 @@ export default function App() {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {activeTab === "CAMPAIGNS" && (
-          <CampaignsView
+        {activeTab === "POS_REGISTER" && (
+          <PosTerminalView
+            rules={rules}
+            masterKillSwitch={masterKillSwitch}
+          />
+        )}
+
+        {activeTab === "HQ_RULES" && (
+          <HqManagerView
             rules={rules}
             setRules={setRules}
             rolloutPct={rolloutPct}
@@ -154,8 +150,6 @@ export default function App() {
           />
         )}
 
-        {activeTab === "WORDPRESS" && <WordPressView />}
-
         {activeTab === "SPECS" && <SpecsView />}
       </main>
 
@@ -163,10 +157,10 @@ export default function App() {
       <footer className="bg-white border-t border-sky-100 py-4 text-center text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
           <p>
-            FlagShip Platform ⚡ • Department of Software Engineering, Daffodil International University (DIU)
+            SmartShop POS Terminal • Powered by FlagShip Feature-Flag Cloud Engine
           </p>
           <p className="font-mono text-[11px] text-slate-400">
-            Abdullah Al Osman (Student ID: 0242310005101460)
+            Abdullah Al Osman (Student ID: 0242310005101460) • Department of Software Engineering, DIU
           </p>
         </div>
       </footer>

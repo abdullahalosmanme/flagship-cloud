@@ -1,47 +1,47 @@
 import React from "react";
-import { Cpu, Layers, ShieldCheck, CheckCircle2, Server, Terminal } from "lucide-react";
+import { Cpu, Layers, ShieldCheck, CheckCircle2, Server, Terminal, Store } from "lucide-react";
 
 export default function SpecsView() {
   const patterns = [
     {
-      name: "Chain of Responsibility",
-      location: "EvaluationEngine.java",
-      desc: "Controls strict 5-stage evaluation order: 1. Kill Switch &rarr; 2. Whitelist &rarr; 3. DIU Email Segment &rarr; 4. Murmur3 Rollout &rarr; 5. Default.",
+      name: "Chain of Responsibility Pattern",
+      location: "PosEvaluationPipeline.java",
+      desc: "Controls strict 5-stage retail checkout order (FR2): 1. Master Kill Switch &rarr; 2. VIP Whitelist &rarr; 3. DIU Student Segment &rarr; 4. bKash/Nagad POS Gateway &rarr; 5. Standard Retail Price.",
     },
     {
-      name: "Strategy Pattern",
-      location: "RuleOperatorStrategy.java",
-      desc: "Decouples comparison operators (ends_with, equals, regex) and deterministic hashing algorithms into swappable strategies.",
+      name: "Strategy Pattern (Discount & Hashing)",
+      location: "PromotionStrategy.java",
+      desc: "Decouples comparison operators (ends_with, equals, greater_than_or_equal) and deterministic customer loyalty hashing (MurmurHash3) into pluggable strategies.",
     },
     {
-      name: "Composite + Visitor",
+      name: "Composite + Visitor Pattern",
       location: "RuleTreeVisitor.java",
-      desc: "Models nested boolean condition trees ((DIU_STUDENT AND CAMPUS_DSC) OR VIP) for clean AST evaluation.",
+      desc: "Models complex nested promotional rules (e.g. (STUDENT AND DSC_CAMPUS) OR BILL > ৳1000) as an AST composite tree, evaluated cleanly via Visitor.",
     },
     {
-      name: "Observer Pattern",
+      name: "Observer Pattern (Live POS Broadcast)",
       location: "SseEventListener.java",
-      desc: "Listens to Server-Sent Events (SSE). Pushes live flag changes to all connected apps in under 5 seconds (FR5).",
+      desc: "Subscribes each POS register to central Server-Sent Events (SSE). HQ promotion changes propagate to all checkout counters in < 5 seconds (FR5 / QA3).",
     },
     {
-      name: "Proxy / Decorator (AOP)",
+      name: "Proxy / Decorator (Spring Boot AOP)",
       location: "FeatureFlagAspect.java",
-      desc: "Intercepts Spring Boot methods annotated with @RequireFeature and conditionally executes fallback methods if disabled.",
+      desc: "Guards billing methods via @RequireFeature annotations. Intercepts item scan calculations and conditionally delegates to fallbacks if offline.",
     },
     {
-      name: "Command Pattern",
-      location: "ChangeCommand.java",
-      desc: "Encapsulates every flag toggle into an undoable command object, providing 1-click rollback history (FR7).",
+      name: "Command Pattern (1-Click Rollback)",
+      location: "PromotionCommand.java",
+      desc: "Encapsulates every promotional change into an executable and undoable command object, supporting 1-click promotion rollbacks with full diff audit (FR7).",
     },
     {
       name: "Builder Pattern",
-      location: "EvaluationContext.java",
-      desc: "Constructs immutable student evaluation payloads (email, ID, campus, gateway, cart total) fluently.",
+      location: "PosBillingContext.java",
+      desc: "Constructs immutable customer billing payloads (student ID, email, payment gateway, cart subtotal) cleanly via fluent method chaining.",
     },
     {
-      name: "Reasoned Singleton",
+      name: "Reasoned Singleton (In-Memory Cache)",
       location: "SnapshotCacheStore.java",
-      desc: "Thread-safe in-memory AtomicReference ensuring local evaluations execute in < 50 µs without database roundtrips.",
+      desc: "Managed thread-safe singleton AtomicReference cache. Ensures every cashier barcode scan calculates discounts in < 50 µs without database roundtrips (QA1).",
     },
   ];
 
@@ -90,12 +90,12 @@ export default function SpecsView() {
       <div className="bg-white p-6 rounded-2xl border border-sky-100 shadow-xs space-y-3">
         <h3 className="font-bold text-xs uppercase tracking-wider text-slate-400 flex items-center">
           <Server className="w-4 h-4 mr-1.5 text-sky-600" />
-          CAP Theorem Architecture Decision (AP vs CP)
+          CAP Theorem Architectural Analysis: Why Super Shop POS Requires AP Architecture
         </h3>
         <p className="text-xs text-slate-600 leading-relaxed">
-          FlagShip strictly adopts an <strong>AP (Availability &amp; Partition Tolerance)</strong> architecture over CP. 
-          Synchronous RPC calls on every user request risk bringing down WordPress or consumer apps if the flag server ever experiences downtime. 
-          Instead, rules are distributed via local in-memory snapshots and cached locally. Even if the server stops, client stores continue serving accurate last-known values with zero downtime (QA2).
+          In high-volume supermarket point-of-sale environments (e.g. Shwapno, Meena Bazar, or DIU Campus Superstore), <strong>Availability (A)</strong> is non-negotiable. 
+          If a central server or network connection fails during peak hours, cash registers cannot freeze or halt billing. 
+          FlagShip deploys an <strong>AP (Availability &amp; Partition Tolerance)</strong> architecture where each cash register operates off a thread-safe local in-memory snapshot. Even with the flag server offline for 30 minutes, POS billing continues uninterrupted with zero exceptions (QA2).
         </p>
       </div>
 
